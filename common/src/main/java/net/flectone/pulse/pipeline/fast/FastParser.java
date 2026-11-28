@@ -6,6 +6,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.VirtualComponent;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -72,7 +73,7 @@ final class FastParser {
 
         flushText();
         while (frames.size() > 1) {
-            closeTop();
+            closeTop(true);
         }
 
         if (unsupported) {
@@ -220,7 +221,7 @@ final class FastParser {
         }
 
         List<String> parts = splitArgs(source, bodyStart, bodyEnd);
-        if (parts == null || parts.isEmpty()) return null;
+        if (parts.isEmpty()) return null;
 
         String name = parts.getFirst();
         if (name.isEmpty()) return null;
@@ -232,7 +233,7 @@ final class FastParser {
         return new TagInfo(source, start, end + 1, asciiLowercase(name), arguments, closing, selfClosing);
     }
 
-    private @Nullable List<String> splitArgs(@NonNull String source, int start, int end) {
+    private @NonNull List<String> splitArgs(@NonNull String source, int start, int end) {
         boolean special = false;
         for (int i = start; i < end; i++) {
             char value = source.charAt(i);
@@ -357,7 +358,7 @@ final class FastParser {
         return current.toString();
     }
 
-    private static @Nullable String simpleQuoted(@NonNull String source, int start, int end) {
+    private @Nullable String simpleQuoted(@NonNull String source, int start, int end) {
         if (end - start < 2) return null;
 
         char quote = source.charAt(start);
@@ -414,7 +415,9 @@ final class FastParser {
 
         if (tag == ParserDirective.RESET) {
             flushText();
-            while (frames.size() > 1) closeTop();
+            while (frames.size() > 1) {
+                closeTop();
+            }
             return;
         }
 
@@ -422,7 +425,10 @@ final class FastParser {
             flushText();
 
             if (info.selfClosing || !inserting.allowsChildren()) {
-                frames.peek().children.add(inserting.value());
+                FastParser.Frame framePeeked = frames.peek();
+                if (framePeeked != null) {
+                    framePeeked.children.add(inserting.value());
+                }
             } else {
                 frames.push(new Frame(info.name, info.arguments, inserting.value()));
             }
@@ -451,7 +457,10 @@ final class FastParser {
             return;
         }
 
-        while (frames.peek() != matching) closeTop();
+        while (frames.peek() != matching) {
+            closeTop();
+        }
+        
         closeTop();
     }
 
@@ -475,7 +484,10 @@ final class FastParser {
 
             flushText();
             if (info.selfClosing) {
-                frames.peek().children.add(inserting.value());
+                FastParser.Frame framePeeked = frames.peek();
+                if (framePeeked != null) {
+                    framePeeked.children.add(inserting.value());
+                }
             } else {
                 frames.push(new Frame(info.name, info.arguments, inserting.value()));
             }
@@ -712,7 +724,8 @@ final class FastParser {
 
     private @Nullable Tag resolveSafely(@NonNull TagInfo info) {
         try {
-            return resolver.resolve(info.name, new FastArgumentQueue(info.arguments, argumentFactory), context);
+            String name = info.name;
+            return resolver.resolve(name, new FastArgumentQueue(info.arguments, argumentFactory), context);
         } catch (ParsingException | ClassCastException _) {
             return null;
         }
@@ -739,20 +752,59 @@ final class FastParser {
     }
 
     private void flushText() {
-        if (text.length() == 0) return;
+        if (text.isEmpty()) return;
 
-        frames.peek().children.add(Component.text(text.toString()));
+        FastParser.Frame framePeeked = frames.peek();
+        if (framePeeked != null) {
+            framePeeked.children.add(Component.text(text.toString()));
+        }
+        
         text.setLength(0);
     }
 
     private void closeTop() {
+        closeTop(false);
+    }
+
+    private void closeTop(boolean endOfInput) {
         flushText();
 
         Frame frame = frames.pop();
-        frames.peek().children.add(frame.build());
+        
+        if (endOfInput && frame.colorizer != null && frame.needsPreserving()) {
+            Modifying tag = resolveOpenColorTag(frame.name, frame.arguments);
+            if (tag != null) {
+                Component content = frame.contentForSerialization();
+                Component wrapper = tag.apply(content, 0);
+                
+                if (wrapper instanceof VirtualComponent virtual) {
+                    wrapper = virtual.children(List.of(frame.build()));
+                }
+
+                FastParser.Frame framePeeked = frames.peek();
+                if (framePeeked != null) {
+                    framePeeked.children.add(wrapper);
+                }
+
+                return;
+            }
+        }
+        
+        FastParser.Frame framePeeked = frames.peek();
+        if (framePeeked != null) {
+            framePeeked.children.add(frame.build());
+        }
     }
 
-    private static @NonNull String asciiLowercase(@NonNull String value) {
+    private @Nullable Modifying resolveOpenColorTag(@Nullable String name, @NonNull List<String> arguments) {
+        if (name == null) return null;
+
+        Tag tag = resolveSafely(new TagInfo("", 0, 0, name, arguments, false, false));
+
+        return tag instanceof Modifying modifying ? modifying : null;
+    }
+
+    private @NonNull String asciiLowercase(@NonNull String value) {
         int index = -1;
         for (int i = 0; i < value.length(); i++) {
             char current = value.charAt(i);
@@ -880,6 +932,34 @@ final class FastParser {
             merged.addAll(base.children());
             merged.addAll(children);
             return base.children(merged);
+        }
+
+        private @NonNull Component contentForSerialization() {
+            if (children.isEmpty()) return Component.empty();
+
+            return Component.text().append(children).build();
+        }
+
+        private boolean needsPreserving() {
+            if (children.isEmpty()) return true;
+
+            for (Component child : children) {
+                if (hasText(child)) return true;
+            }
+
+            return false;
+        }
+
+        private boolean hasText(@NonNull Component component) {
+            if (component instanceof TextComponent text) {
+                if (!text.content().isEmpty()) return true;
+
+                for (Component child : text.children()) {
+                    if (hasText(child)) return true;
+                }
+            }
+
+            return false;
         }
 
     }
