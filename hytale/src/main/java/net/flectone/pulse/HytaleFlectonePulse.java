@@ -14,6 +14,7 @@ import net.flectone.pulse.exception.ReloadException;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.platform.adapter.HytaleLogAdapter;
+import net.flectone.pulse.model.entity.HytaleHeadText;
 import net.flectone.pulse.resolver.HytaleLibraryResolver;
 import net.flectone.pulse.resolver.LibraryResolver;
 import net.flectone.pulse.scheduler.TaskScheduler;
@@ -43,6 +44,9 @@ public class HytaleFlectonePulse implements FlectonePulse {
 
     @Override
     public void onLoad() {
+        // register the entity marker before the worlds create their entity stores
+        HytaleHeadText.getComponentType();
+
         // initialize custom logger
         HytaleLogger hytaleLogger = getLoader().getLogger();
         fLogger = new FLogger(new HytaleLogAdapter(hytaleLogger), () -> fileFacade);

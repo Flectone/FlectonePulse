@@ -25,6 +25,7 @@ import lombok.With;
 import net.flectone.pulse.FlectonePulseAPI;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.model.entity.FPlayer;
+import net.flectone.pulse.model.entity.HytaleHeadText;
 import net.flectone.pulse.model.value.HeadText;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.scheduler.TaskScheduler;
@@ -74,7 +75,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
     @Override
     public void reload() {
         removeAll();
-        cleanupLegacyBubbles();
+        cleanupOwnedBubbles();
 
         taskScheduler.runAsyncTimer(() -> {
             if (activeBubbles.isEmpty()) return;
@@ -152,32 +153,24 @@ public class HytaleHeadTextRender implements HeadTextRender {
         activeBubbles.keySet().forEach(this::remove);
     }
 
-    private void cleanupLegacyBubbles() {
+    private void cleanupOwnedBubbles() {
         Universe universe = Universe.get();
         if (universe == null) return;
 
         for (World world : List.copyOf(universe.getWorlds().values())) {
             try {
-                world.execute(() -> cleanupLegacyBubbles(world));
+                world.execute(() -> cleanupOwnedBubbles(world));
             } catch (RuntimeException _) {
             }
         }
     }
 
-    private void cleanupLegacyBubbles(@NonNull World world) {
+    private void cleanupOwnedBubbles(@NonNull World world) {
         Store<EntityStore> store = world.getEntityStore().getStore();
-
-        Query<EntityStore> query = Query.and(
-                ProjectileComponent.getComponentType(),
-                Nameplate.getComponentType(),
-                MountedComponent.getComponentType()
-        );
+        Query<EntityStore> query = Query.and(HytaleHeadText.getComponentType());
 
         store.forEachChunk(query, (chunk, buffer) -> {
             for (int index = 0; index < chunk.size(); index++) {
-                ProjectileComponent projectile = chunk.getComponent(index, ProjectileComponent.getComponentType());
-                if (projectile == null || !"Projectile".equals(projectile.getProjectileAssetName())) continue;
-
                 buffer.removeEntity(chunk.getReferenceTo(index), RemoveReason.REMOVE);
             }
         });
@@ -387,6 +380,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
         );
 
         entityStoreHolder.ensureComponent(UUIDComponent.getComponentType());
+        entityStoreHolder.putComponent(HytaleHeadText.getComponentType(), HytaleHeadText.INSTANCE);
         entityStoreHolder.ensureComponent(Intangible.getComponentType());
 
         if (projectileComponent.getProjectile() == null) {
