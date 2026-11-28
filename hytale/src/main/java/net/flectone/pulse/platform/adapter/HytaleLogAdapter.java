@@ -2,9 +2,13 @@ package net.flectone.pulse.platform.adapter;
 
 import com.alessiodp.libby.logging.LogLevel;
 import com.hypixel.hytale.logger.HytaleLogger;
+import io.netty.util.internal.StringUtil;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.logging.Level;
 
 public class HytaleLogAdapter implements LogAdapter {
@@ -22,13 +26,15 @@ public class HytaleLogAdapter implements LogAdapter {
 
     @Override
     public void log(@NonNull LogLevel logLevel, @Nullable String string, @Nullable Throwable throwable, boolean formatted) {
-        HytaleLogger.Api api = at(logLevel);
+        String message = StringUtils.defaultString(string);
 
         if (throwable != null) {
-            api = api.withCause(throwable);
+            StringWriter writer = new StringWriter();
+            throwable.printStackTrace(new PrintWriter(writer));
+            message = message + System.lineSeparator() + writer;
         }
 
-        api.log(string);
+        at(logLevel).log(message);
     }
 
     private HytaleLogger.Api at(@NonNull LogLevel logLevel) {
