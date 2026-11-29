@@ -30,6 +30,8 @@ public record Integration(
         String avatarApiUrl,
         String bodyApiUrl,
 
+        List<String> clearMessageFilter,
+
         @JsonPropertyDescription(" https://flectone.net/pulse/docs/integration/advancedban")
         Advancedban advancedban,
 

@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.config.setting.MessageChannelSetting;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
+import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.model.event.IntegrationMessageFormat;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.model.event.message.context.VanishMessageContext;
@@ -32,6 +33,7 @@ public class IntegrationFormatterImpl implements IntegrationFormatter {
 
     private final MessagePipeline messagePipeline;
     private final ComponentSerializer componentSerializer;
+    private final FileFacade fileFacade;
 
     @Override
     public boolean isVanished(MessageContext messageContext) {
@@ -80,12 +82,18 @@ public class IntegrationFormatterImpl implements IntegrationFormatter {
         };
     }
 
-    private String clearMessage(String finalMessage) {
-        return RegExUtils.replaceAll(
-                (CharSequence) finalMessage,
+    private String clearMessage(String message) {
+        String[] filter = fileFacade.integration().clearMessageFilter().toArray(String[]::new);
+
+        String cleared = StringUtils.replaceEach(message, filter, new String[filter.length]);
+
+        cleared = RegExUtils.replaceAll(
+                (CharSequence) cleared,
                 FINAL_CLEAR_MESSAGE_PATTERN,
                 StringUtils.EMPTY
         );
+
+        return StringUtils.trim(cleared);
     }
 
     private String plainSerialize(Component component) {

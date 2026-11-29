@@ -1,6 +1,7 @@
 enable: true
 avatar_api_url: "https://mc-heads.net/avatar/<skin>/8.png"
 body_api_url: "https://mc-heads.net/player/<skin>/16.png"
+clear_message_filter: []
 advancedban:
   enable: true
   disable_flectonepulse_ban: true
