@@ -97,24 +97,27 @@ public class LegacyBukkitCommandRegistry extends CommandRegistryImpl<CommandSend
             return;
         }
 
-        fileFacade.config().internal().vanillaCommandsToRemove().forEach(commandName -> {
-            org.bukkit.command.Command bukkitCommand = knownCommands.remove(commandName);
-            if (bukkitCommand != null) {
-                bukkitCommand.unregister(commandMap);
-            }
-        });
+        fileFacade.config().internal().vanillaCommandsToRemove().forEach(this::removeConflictingCommand);
     }
 
     protected void removeVanillaAliases(String label) {
-        unregisterVanillaCommand(knownCommands.remove(label));
-        unregisterVanillaCommand(knownCommands.remove("minecraft:" + label));
-        unregisterVanillaCommand(knownCommands.remove("bukkit:" + label));
+        removeConflictingCommand(label);
+        removeConflictingCommand("minecraft:" + label);
+        removeConflictingCommand("bukkit:" + label);
     }
 
-    private void unregisterVanillaCommand(org.bukkit.command.Command command) {
-        if (command != null) {
-            command.unregister(commandMap);
-        }
+    private void removeConflictingCommand(String name) {
+        org.bukkit.command.Command command = knownCommands.get(name);
+        if (command == null) return;
+
+        // remove every label, alias and namespaced key of the conflicting command
+        knownCommands.entrySet().stream()
+                .filter(entry -> entry.getValue() == command)
+                .map(Map.Entry::getKey)
+                .toList()
+                .forEach(knownCommands::remove);
+
+        command.unregister(commandMap);
     }
 
     @SuppressWarnings("unchecked")
