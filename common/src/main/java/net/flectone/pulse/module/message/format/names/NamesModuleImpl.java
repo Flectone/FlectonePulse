@@ -301,7 +301,7 @@ public class NamesModuleImpl implements NamesModule {
             return Tag.selfClosingInserting(messagePipeline.build(tagContext));
         }
 
-        return Tag.preProcessParsed(messagePipeline.buildStandard(tagContext));
+        return Tag.preProcessParsed(messagePipeline.parse(tagContext));
     }
 
     @Override
