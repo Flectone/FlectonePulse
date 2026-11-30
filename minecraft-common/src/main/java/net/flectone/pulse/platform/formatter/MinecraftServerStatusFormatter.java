@@ -38,24 +38,14 @@ public class MinecraftServerStatusFormatter {
 
     @NonNull
     public Component createMOTD(FPlayer fPlayer, User user, String message) {
-        // display player_head in MOTD is only available for clients 1.21.9-1.21.11
-        if (user.getClientVersion().isOlderThan(ClientVersion.V_1_21_9)
-                || user.getClientVersion().isNewerThan(ClientVersion.V_1_21_11)) {
-            return messagePipeline.build(MessageContext.builder()
-                    .module(ModuleName.MESSAGE_STATUS)
-                    .sender(fPlayer)
-                    .message(message)
-                    .flag(MessageFlag.OBJECT_RECEIVER_VALIDATION, false)
-                    .flag(MessageFlag.OBJECT_DEFAULT_VALUE, true)
-                    .build()
-            );
-        }
-
+        ClientVersion clientVersion = user.getClientVersion();
         return messagePipeline.build(MessageContext.builder()
                 .module(ModuleName.MESSAGE_STATUS)
                 .sender(fPlayer)
                 .message(message)
                 .flag(MessageFlag.OBJECT_RECEIVER_VALIDATION, false)
+                .flag(MessageFlag.OBJECT_DEFAULT_VALUE, clientVersion.isOlderThan(ClientVersion.V_1_21_9))
+                .flag(MessageFlag.OBJECT_PLAYER_HEAD_DEFAULT_VALUE, clientVersion.isNewerThan(ClientVersion.V_1_21_11))
                 .build()
         );
     }

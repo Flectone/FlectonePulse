@@ -79,6 +79,21 @@ public enum MessageFlag {
     OBJECT_DEFAULT_VALUE(false),
 
     /**
+     * Player head will be replaced with default.
+     */
+    OBJECT_PLAYER_HEAD_DEFAULT_VALUE(false),
+
+    /**
+     * Sprite will be replaced with default.
+     */
+    OBJECT_SPRITE_DEFAULT_VALUE(false),
+
+    /**
+     * Texture will be replaced with default.
+     */
+    OBJECT_TEXTURE_DEFAULT_VALUE(false),
+
+    /**
      * Enables player_head placeholder processing.
      */
     OBJECT_PLAYER_HEAD_PROCESSING(true),

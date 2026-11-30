@@ -142,7 +142,7 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
                 && !messageContext.isFlag(MessageFlag.PLAYER_MESSAGE)
                 && platformPlayerAdapter.hasPotionEffect(messageContext.sender(), PotionUtil.INVISIBILITY_POTION_NAME)) return MessagePipeline.ReplacementTag.emptyTag();
 
-        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().playerHeadTag().needExtraSpace());
+        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().playerHeadTag().needExtraSpace(), MessageFlag.OBJECT_PLAYER_HEAD_DEFAULT_VALUE);
         if (receiverVersionTag != null) return receiverVersionTag;
 
         PlayerHeadObjectContents.Builder playerHeadBuilder = ObjectContents.playerHead();
@@ -268,7 +268,7 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
     public Tag createTextureTag(MessageContext messageContext,
                                 String defaultValue,
                                 ArgumentQueue argumentQueue) {
-        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().textureTag().needExtraSpace());
+        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().textureTag().needExtraSpace(), MessageFlag.OBJECT_TEXTURE_DEFAULT_VALUE);
         if (receiverVersionTag != null) return receiverVersionTag;
         if (!argumentQueue.hasNext()) return MessagePipeline.ReplacementTag.emptyTag();
 
@@ -282,7 +282,7 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
     private Tag createSpriteTag(MessageContext messageContext,
                                 String defaultValue,
                                 ArgumentQueue argumentQueue) {
-        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().spriteTag().needExtraSpace());
+        Tag receiverVersionTag = checkAndGetReceiverTag(messageContext, defaultValue, config().spriteTag().needExtraSpace(), MessageFlag.OBJECT_SPRITE_DEFAULT_VALUE);
         if (receiverVersionTag != null) return receiverVersionTag;
         if (!argumentQueue.hasNext()) return MessagePipeline.ReplacementTag.emptyTag();
 
@@ -299,14 +299,14 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
     }
 
     @Nullable
-    private Tag checkAndGetReceiverTag(MessageContext messageContext, String defaultValue, boolean needExtraSpace) {
+    private Tag checkAndGetReceiverTag(MessageContext messageContext, String defaultValue, boolean needExtraSpace, MessageFlag defaultFlag) {
         // Via will not be able to process messages that contain Object on older versions
         if (!isNewerThanOrEqualsV_1_21_9) {
             return applyDefaultFormatting(messageContext, defaultValue, needExtraSpace);
         }
 
         // return default formatting
-        if (messageContext.isFlag(MessageFlag.OBJECT_DEFAULT_VALUE)) {
+        if (messageContext.isFlag(MessageFlag.OBJECT_DEFAULT_VALUE) || messageContext.isFlag(defaultFlag)) {
             return applyDefaultFormatting(messageContext, defaultValue, needExtraSpace);
         }
 
