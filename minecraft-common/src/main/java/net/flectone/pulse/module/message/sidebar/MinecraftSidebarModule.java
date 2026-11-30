@@ -43,7 +43,7 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
     private final PermissionChecker permissionChecker;
     private final ModuleController moduleController;
     private final SocialService socialService;
-    private final boolean isNewerThanOrEqualsV_1_20_3;
+    private final MinecraftPacketProvider packetProvider;
 
     @Inject
     public MinecraftSidebarModule(FileFacade fileFacade,
@@ -66,7 +66,7 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
         this.permissionChecker = permissionChecker;
         this.moduleController = moduleController;
         this.socialService = socialService;
-        this.isNewerThanOrEqualsV_1_20_3 = packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_3);
+        this.packetProvider = packetProvider;
     }
 
     @Override
@@ -140,7 +140,7 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
             ));
 
             List<String> oldContent = playerSidebarContent.get(fPlayer.uuid());
-            List<String> content = isNewerThanOrEqualsV_1_20_3
+            List<String> content = packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_3)
                     ? modernSidebarLines(fPlayer, objectiveName, lines)
                     : legacySidebarLines(fPlayer, objectiveName, lines);
 
@@ -149,7 +149,7 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
                     String oldLine = oldContent.get(i);
                     if (content.contains(oldLine)) continue;
 
-                    if (isNewerThanOrEqualsV_1_20_3) {
+                    if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_3)) {
                         packetSender.send(fPlayer, new WrapperPlayServerResetScore(oldLine, objectiveName));
                     } else {
                         packetSender.send(fPlayer, new WrapperPlayServerUpdateScore(

@@ -1,9 +1,9 @@
 package net.flectone.pulse.module.command.chatsetting.builder;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.config.Command;
 import net.flectone.pulse.config.Localization;
@@ -17,6 +17,7 @@ import net.flectone.pulse.module.command.chatsetting.model.SubMenuItem;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.MinecraftInventoryController;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.SocialService;
 import net.kyori.adventure.text.Component;
@@ -40,7 +41,7 @@ public class MinecraftInventoryMenuBuilder implements MenuBuilder {
     private final ChatsettingHandler chatsettingHandler;
     private final FPlayerService fPlayerService;
     private final SocialService socialService;
-    private final @Named("isNewerThanOrEqualsV_1_14") boolean isNewerThanOrEqualsV_1_14;
+    private final MinecraftPacketProvider packetProvider;
 
     @Override
     public void open(FPlayer fPlayer, UUID fTargetUUID) {
@@ -67,7 +68,7 @@ public class MinecraftInventoryMenuBuilder implements MenuBuilder {
             inventoryBuilder = createInventoryCheckbox(fPlayer, fTarget, setting, inventoryBuilder);
         }
 
-        inventoryController.open(fPlayer, inventoryBuilder.build(isNewerThanOrEqualsV_1_14));
+        inventoryController.open(fPlayer, inventoryBuilder.build(packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_14)));
     }
 
     private MinecraftInventory.Builder createInventoryCheckbox(FPlayer fPlayer, FPlayer fTarget, String messageType, MinecraftInventory.Builder inventoryBuilder) {
@@ -181,6 +182,6 @@ public class MinecraftInventoryMenuBuilder implements MenuBuilder {
             }));
         }
 
-        inventoryController.open(fPlayer, inventoryBuilder.build(isNewerThanOrEqualsV_1_14));
+        inventoryController.open(fPlayer, inventoryBuilder.build(packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_14)));
     }
 }

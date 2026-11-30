@@ -1,5 +1,6 @@
 package net.flectone.pulse.module.message.vanilla;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.Combat;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCombatEvent;
@@ -7,7 +8,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDe
 import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import net.flectone.pulse.config.Localization;
 import net.flectone.pulse.dispatcher.MessageDispatcher;
 import net.flectone.pulse.file.FileFacade;
@@ -25,6 +25,7 @@ import net.flectone.pulse.module.message.vanilla.model.VanillaMessageContext;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.platform.registry.ProxyRegistry;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
@@ -58,7 +59,7 @@ public class MinecraftVanillaModule extends VanillaModuleImpl {
     private final ModuleController moduleController;
     private final SocialService socialService;
     private final Gson gson;
-    private final boolean isNewerThanOrEqualsV_1_17;
+    private final MinecraftPacketProvider packetProvider;
 
     @Inject
     public MinecraftVanillaModule(FileFacade fileFacade,
@@ -73,7 +74,7 @@ public class MinecraftVanillaModule extends VanillaModuleImpl {
                                   ModuleController moduleController,
                                   SocialService socialService,
                                   Gson gson,
-                                  @Named("isNewerThanOrEqualsV_1_17") boolean isNewerThanOrEqualsV_1_17) {
+                                  MinecraftPacketProvider packetProvider) {
         super(fileFacade, proxyRegistry, listenerRegistry, socialService);
 
         this.extractor = extractor;
@@ -86,7 +87,7 @@ public class MinecraftVanillaModule extends VanillaModuleImpl {
         this.moduleController = moduleController;
         this.socialService = socialService;
         this.gson = gson;
-        this.isNewerThanOrEqualsV_1_17 = isNewerThanOrEqualsV_1_17;
+        this.packetProvider = packetProvider;
     }
 
     @Override
@@ -340,7 +341,7 @@ public class MinecraftVanillaModule extends VanillaModuleImpl {
         taskScheduler.runSync(() -> {
             int entityId = platformPlayerAdapter.getEntityId(fPlayer);
 
-            PacketWrapper<?> wrapper = isNewerThanOrEqualsV_1_17
+            PacketWrapper<?> wrapper = packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_17)
                     ? new WrapperPlayServerDeathCombatEvent(entityId, null, component)
                     : new WrapperPlayServerCombatEvent(Combat.ENTITY_DEAD, entityId, -1, component);
 

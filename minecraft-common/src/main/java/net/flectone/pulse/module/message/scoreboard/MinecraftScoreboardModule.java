@@ -1,5 +1,6 @@
 package net.flectone.pulse.module.message.scoreboard;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.attribute.Attributes;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.User;
@@ -7,7 +8,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerTe
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateAttributes;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import net.flectone.pulse.FlectonePulseAPI;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.file.FileFacade;
@@ -55,8 +55,6 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     private final LazyInstance<IntegrationModule> integrationModule;
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final FPlayerService fPlayerService;
-    private final boolean isNewerThanOrEqualsV118;
-    private final boolean isNewerThanOrEqualsV262;
 
     @Inject
     public MinecraftScoreboardModule(FileFacade fileFacade,
@@ -69,9 +67,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
                                      ModuleController moduleController,
                                      LazyInstance<IntegrationModule> integrationModule,
                                      SocialService socialService,
-                                     FPlayerService fPlayerService,
-                                     @Named("isNewerThanOrEqualsV_1_18") boolean isNewerThanOrEqualsV118,
-                                     @Named("isNewerThanOrEqualsV_26_2") boolean isNewerThanOrEqualsV262) {
+                                     FPlayerService fPlayerService) {
         super(fileFacade, listenerRegistry, platformPlayerAdapter, socialService);
 
         this.listenerRegistry = listenerRegistry;
@@ -83,15 +79,13 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         this.integrationModule = integrationModule;
         this.platformPlayerAdapter = platformPlayerAdapter;
         this.fPlayerService = fPlayerService;
-        this.isNewerThanOrEqualsV118 = isNewerThanOrEqualsV118;
-        this.isNewerThanOrEqualsV262 = isNewerThanOrEqualsV262;
     }
 
     @Override
     public void onEnable() {
         super.onEnable();
 
-        if (isNewerThanOrEqualsV262) {
+        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
             listenerRegistry.register(MinecraftPacketScoreboardListener.class);
 
             sendForAll(false);
@@ -113,7 +107,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
                 )
         );
 
-        if (!FlectonePulseAPI.isDisabling() && isNewerThanOrEqualsV262) {
+        if (!FlectonePulseAPI.isDisabling() && packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
             sendForAll(true);
         }
 
@@ -333,7 +327,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         int weight = integrationModule.get().getSortWeight(fPlayer);
 
         // 32767 limit
-        if (isNewerThanOrEqualsV118) {
+        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_18)) {
             String paddedRank = String.format("%010d", Integer.MAX_VALUE - weight);
             String paddedName = String.format("%-16s", fPlayer.name());
             return paddedRank + paddedName;

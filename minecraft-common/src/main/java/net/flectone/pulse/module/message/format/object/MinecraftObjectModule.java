@@ -1,10 +1,10 @@
 package net.flectone.pulse.module.message.format.object;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import net.flectone.pulse.checker.PermissionChecker;
 import net.flectone.pulse.checker.ValidNameChecker;
 import net.flectone.pulse.constant.MessageFlag;
@@ -55,7 +55,6 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
     private final MessagePipeline messagePipeline;
     private final UUIDParser uuidParser;
     private final ValidNameChecker validNameChecker;
-    private final boolean isNewerThanOrEqualsV_1_21_9;
 
     @Inject
     public MinecraftObjectModule(FileFacade fileFacade,
@@ -71,7 +70,6 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
                                  MessagePipeline messagePipeline,
                                  UUIDParser uuidParser,
                                  ValidNameChecker validNameChecker,
-                                 @Named("isNewerThanOrEqualsV_1_21_9") boolean isNewerThanOrEqualsV1219,
                                  SocialService socialService) {
         super(fileFacade, socialService);
 
@@ -87,7 +85,6 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
         this.messagePipeline = messagePipeline;
         this.uuidParser = uuidParser;
         this.validNameChecker = validNameChecker;
-        this.isNewerThanOrEqualsV_1_21_9 = isNewerThanOrEqualsV1219;
     }
 
     @Override
@@ -301,7 +298,7 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
     @Nullable
     private Tag checkAndGetReceiverTag(MessageContext messageContext, String defaultValue, boolean needExtraSpace, MessageFlag defaultFlag) {
         // Via will not be able to process messages that contain Object on older versions
-        if (!isNewerThanOrEqualsV_1_21_9) {
+        if (!packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_21_9)) {
             return applyDefaultFormatting(messageContext, defaultValue, needExtraSpace);
         }
 

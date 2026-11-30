@@ -2,17 +2,18 @@ package net.flectone.pulse.module.message.vanilla.listener;
 
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.Combat;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChangeGameState;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCombatEvent;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.module.message.vanilla.MinecraftVanillaModule;
 import net.flectone.pulse.module.message.vanilla.extractor.MinecraftComponentExtractor;
 import net.flectone.pulse.module.message.vanilla.model.ParsedComponent;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.service.FPlayerService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TranslatableComponent;
@@ -29,7 +30,7 @@ public class MinecraftPacketVanillaListener implements PacketListener {
     private final FPlayerService fPlayerService;
     private final MinecraftVanillaModule vanillaModule;
     private final MinecraftComponentExtractor extractor;
-    private final @Named("isNewerThanOrEqualsV_1_16") boolean isNewerThanOrEqualsV_1_16;
+    private final MinecraftPacketProvider packetProvider;
 
     @Override
     public void onPacketSend(PacketSendEvent event) {
@@ -49,7 +50,7 @@ public class MinecraftPacketVanillaListener implements PacketListener {
         WrapperPlayServerChangeGameState wrapper = new WrapperPlayServerChangeGameState(event);
         if (wrapper.getReason() != WrapperPlayServerChangeGameState.Reason.NO_RESPAWN_BLOCK_AVAILABLE) return;
 
-        Optional<ParsedComponent> parsedComponent = extractor.extract(isNewerThanOrEqualsV_1_16 ? NOT_VALID_MESSAGE : LEGACY_NOT_VALID_MESSAGE);
+        Optional<ParsedComponent> parsedComponent = extractor.extract(packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_16) ? NOT_VALID_MESSAGE : LEGACY_NOT_VALID_MESSAGE);
         if (parsedComponent.isEmpty()) return;
 
         event.setCancelled(true);

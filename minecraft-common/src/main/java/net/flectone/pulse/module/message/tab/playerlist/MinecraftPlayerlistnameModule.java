@@ -1,5 +1,6 @@
 package net.flectone.pulse.module.message.tab.playerlist;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.player.GameMode;
 import com.github.retrooper.packetevents.protocol.player.TextureProperty;
 import com.github.retrooper.packetevents.protocol.player.User;
@@ -10,7 +11,6 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPl
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoUpdate;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.PotionUtil;
 import net.flectone.pulse.file.FileFacade;
@@ -81,7 +81,6 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
     private final IntegrationModule integrationModule;
     private final RangeFilter rangeFilter;
     private final PlayerSwitchService playerSwitchService;
-    private final boolean isNewerThanOrEqualsV_1_19_3;
 
     @Inject
     public MinecraftPlayerlistnameModule(FileFacade fileFacade,
@@ -99,8 +98,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
                                          MinecraftScoreboardModule scoreboardModule,
                                          IntegrationModule integrationModule,
                                          RangeFilter rangeFilter,
-                                         PlayerSwitchService playerSwitchService,
-                                         @Named("isNewerThanOrEqualsV_1_19_3") boolean isNewerThanOrEqualsV_1_19_3) {
+                                         PlayerSwitchService playerSwitchService) {
         super(fileFacade, socialService);
 
         this.fPlayerService = fPlayerService;
@@ -118,7 +116,6 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
         this.integrationModule = integrationModule;
         this.rangeFilter = rangeFilter;
         this.playerSwitchService = playerSwitchService;
-        this.isNewerThanOrEqualsV_1_19_3 = isNewerThanOrEqualsV_1_19_3;
     }
 
     @Override
@@ -147,7 +144,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
             List<FPlayer> onlinePlayers = fPlayerService.getOnlineFPlayers();
 
             for (FPlayer fReceiver : fPlayerService.getPlatformFPlayers()) {
-                if (isNewerThanOrEqualsV_1_19_3) {
+                if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_3)) {
                     sendPlayerInfos(fReceiver, onlinePlayers, groupCache);
                 } else {
                     sendPlayerData(fReceiver, onlinePlayers, groupCache);
@@ -169,7 +166,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
                     ? fPlayerService.getOnlineFPlayers()
                     : List.of(fSender);
 
-            if (isNewerThanOrEqualsV_1_19_3) {
+            if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_3)) {
                 sendPlayerInfos(fReceiver, onlinePlayers, groupCache);
             } else {
                 sendPlayerData(fReceiver, onlinePlayers, groupCache);
@@ -207,7 +204,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
                     gameMode,
                     buildFPlayerName(fSender, fReceiver, sentEntry, groupCache),
                     null,
-                    gameMode != GameMode.SPECTATOR || config().spectatorListOrder() ? getListOrder(fSender) : 0
+                    packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_21_2) && (gameMode != GameMode.SPECTATOR || config().spectatorListOrder()) ? getListOrder(fSender) : 0
             );
 
             PlayerlistnameEntry entry = PlayerlistnameEntry.of(playerInfo);
@@ -334,7 +331,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
     }
 
     private PacketWrapper<?> createRemovePacket(UUID uuid) {
-        return isNewerThanOrEqualsV_1_19_3
+        return packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_3)
                 ? new WrapperPlayServerPlayerInfoRemove(uuid)
                 : new WrapperPlayServerPlayerInfo(WrapperPlayServerPlayerInfo.Action.REMOVE_PLAYER, new WrapperPlayServerPlayerInfo.PlayerData(null, new UserProfile(uuid, ""), null, 0));
     }

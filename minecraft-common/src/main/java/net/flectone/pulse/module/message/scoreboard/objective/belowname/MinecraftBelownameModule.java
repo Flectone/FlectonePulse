@@ -1,12 +1,12 @@
 package net.flectone.pulse.module.message.scoreboard.objective.belowname;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.attribute.Attributes;
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateAttributes;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import net.flectone.pulse.FlectonePulseAPI;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.module.message.scoreboard.objective.ObjectiveModule;
@@ -33,7 +33,6 @@ public class MinecraftBelownameModule extends BelownameModuleImpl {
     private final MinecraftPacketSender packetSender;
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final MinecraftPacketProvider packetProvider;
-    private final boolean isNewerThanOrEqualsV262;
 
     @Inject
     public MinecraftBelownameModule(FileFacade fileFacade,
@@ -45,15 +44,13 @@ public class MinecraftBelownameModule extends BelownameModuleImpl {
                                     ListenerRegistry listenerRegistry,
                                     MinecraftPacketSender packetSender,
                                     PlatformPlayerAdapter platformPlayerAdapter,
-                                    MinecraftPacketProvider packetProvider,
-                                    @Named("isNewerThanOrEqualsV_26_2") boolean isNewerThanOrEqualsV262) {
+                                    MinecraftPacketProvider packetProvider) {
         super(fileFacade, socialService, fPlayerService, taskScheduler, moduleController, objectiveModule);
 
         this.listenerRegistry = listenerRegistry;
         this.packetSender = packetSender;
         this.platformPlayerAdapter = platformPlayerAdapter;
         this.packetProvider = packetProvider;
-        this.isNewerThanOrEqualsV262 = isNewerThanOrEqualsV262;
     }
 
     @Override
@@ -62,7 +59,7 @@ public class MinecraftBelownameModule extends BelownameModuleImpl {
 
         listenerRegistry.register(MinecraftPulseBelownameListener.class);
 
-        if (isNewerThanOrEqualsV262) {
+        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
             listenerRegistry.register(MinecraftPacketBelownameListener.class);
 
             sendForAll(false);
@@ -73,7 +70,7 @@ public class MinecraftBelownameModule extends BelownameModuleImpl {
     public void onDisable() {
         super.onDisable();
 
-        if (!FlectonePulseAPI.isDisabling() && isNewerThanOrEqualsV262) {
+        if (!FlectonePulseAPI.isDisabling() && packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
             sendForAll(true);
         }
     }
