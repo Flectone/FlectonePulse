@@ -47,6 +47,7 @@ final class FastParser {
 
     private final Deque<Frame> frames = new ArrayDeque<>(4);
     private final StringBuilder text = new StringBuilder(64);
+    private int resetDepth = 1;
     private boolean unsupported;
 
     FastParser(@NonNull String input,
@@ -415,9 +416,11 @@ final class FastParser {
 
         if (tag == ParserDirective.RESET) {
             flushText();
-            while (frames.size() > 1) {
+
+            while (frames.size() > resetDepth) {
                 closeTop();
             }
+
             return;
         }
 
@@ -438,7 +441,17 @@ final class FastParser {
 
         if (tag instanceof PreProcess preProcess) {
             flushText();
-            parseSegment(preProcess.value(), 0, preProcess.value().length());
+
+            String value = preProcess.value();
+            int previousResetDepth = resetDepth;
+            resetDepth = frames.size();
+
+            try {
+                parseSegment(value, 0, value.length());
+            } finally {
+                resetDepth = previousResetDepth;
+            }
+
             return;
         }
 
