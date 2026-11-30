@@ -459,6 +459,8 @@ public record Command(
     @Builder(toBuilder = true)
     public record Geolocate(
             Boolean enable,
+            String url,
+            Map<String, String> fields,
             Boolean suggestOfflinePlayers,
             List<String> aliases,
             Destination destination,

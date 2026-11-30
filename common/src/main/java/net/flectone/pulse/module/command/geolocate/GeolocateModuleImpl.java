@@ -26,24 +26,26 @@ import net.flectone.pulse.platform.provider.CommandParserProvider;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.SocialService;
+import net.flectone.pulse.util.WebUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.context.CommandContext;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.net.URL;
+import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Map;
 import java.util.Scanner;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class GeolocateModuleImpl implements GeolocateModule {
-
-    private static final String IP_API_URL = "http://ip-api.com/json/<ip>?fields=status,country,regionName,city,timezone,offset,mobile,proxy,hosting,query";
 
     private final @Named("defaultMapper") ObjectMapper objectMapper;
     private final FileFacade fileFacade;
@@ -58,6 +60,7 @@ public class GeolocateModuleImpl implements GeolocateModule {
     private final SocialService socialService;
     private final TaskScheduler taskScheduler;
     private final FLogger fLogger;
+    private final WebUtil webUtil;
 
     @Override
     public void onEnable() {
@@ -153,11 +156,65 @@ public class GeolocateModuleImpl implements GeolocateModule {
     private IpResponse getGeolocation(@Nullable String ip) {
         if (ip == null) return null;
 
-        try (Scanner scanner = new Scanner(new URL(Strings.CS.replace(IP_API_URL,"<ip>", ip)).openStream(), StandardCharsets.UTF_8).useDelimiter("\\A")) {
-            return objectMapper.readValue(scanner.next(), IpResponse.class);
+        String template = config().url();
+        if (StringUtils.isEmpty(template)) return null;
+
+        Map<String, String> fields = config().fields();
+        String url = Strings.CS.replace(template, "<ip>", ip);
+
+        try {
+            HttpURLConnection connection = webUtil.createConnection(url);
+
+            try (Scanner scanner = new Scanner(connection.getInputStream(), StandardCharsets.UTF_8).useDelimiter("\\A")) {
+                JsonNode root = objectMapper.readTree(scanner.next());
+                JsonNode statusNode = getNode(root, fields.get("status"));
+
+                boolean success = statusNode == null
+                        || statusNode.asBoolean(false)
+                        || "success".equalsIgnoreCase(statusNode.asString());
+
+                return new IpResponse(
+                        success ? "success" : "fail",
+                        getText(root, fields.get("country")),
+                        getText(root, fields.get("region_name")),
+                        getText(root, fields.get("city")),
+                        getText(root, fields.get("timezone")),
+                        getInteger(root, fields.get("offset")),
+                        getBoolean(root, fields.get("mobile")),
+                        getBoolean(root, fields.get("proxy")),
+                        getBoolean(root, fields.get("hosting")),
+                        getText(root, fields.get("query"))
+                );
+            }
         } catch (IOException _) {
             return null;
         }
+    }
+
+    private @Nullable JsonNode getNode(@NonNull JsonNode root, @Nullable String path) {
+        if (StringUtils.isEmpty(path)) return null;
+
+        JsonNode current = root;
+        for (String part : path.split("\\.")) {
+            current = current.path(part);
+        }
+
+        return current.isMissingNode() || current.isNull() ? null : current;
+    }
+
+    private @NonNull String getText(@NonNull JsonNode root, @Nullable String path) {
+        JsonNode node = getNode(root, path);
+        return node == null ? StringUtils.EMPTY : StringUtils.defaultString(node.asString());
+    }
+
+    private boolean getBoolean(@NonNull JsonNode root, @Nullable String path) {
+        JsonNode node = getNode(root, path);
+        return node != null && node.asBoolean(false);
+    }
+
+    private int getInteger(@NonNull JsonNode root, @Nullable String path) {
+        JsonNode node = getNode(root, path);
+        return node == null ? 0 : node.asInt(0);
     }
 
     private long getUserCurrentTime(IpResponse response) {
