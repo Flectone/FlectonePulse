@@ -20,6 +20,7 @@ import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.ComponentMessageContext;
 import net.flectone.pulse.model.event.message.context.MessageContext;
+import net.flectone.pulse.model.event.message.context.StringMessageContext;
 import net.flectone.pulse.module.message.format.replacement.listener.PulseReplacementListener;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
@@ -193,17 +194,21 @@ public class ReplacementModuleImpl implements ReplacementModule {
                         resolvers[i] = messagePipeline.resolver("message_" + i, value);
                     }
 
-                    yield Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
-                            .module(this.name())
-                            .sender(sender)
-                            .receiver(receiver)
-                            .message(replacement)
-                            .flags(messageContext.flags())
-                            .flags(
-                                    new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.REPLACEMENT_MODULE},
-                                    new boolean[]{false, false}
+                    yield Tag.selfClosingInserting(messagePipeline.build(StringMessageContext.builder()
+                            .base(MessageContext.builder()
+                                    .module(this.name())
+                                    .sender(sender)
+                                    .receiver(receiver)
+                                    .message(replacement)
+                                    .flags(messageContext.flags())
+                                    .flags(
+                                            new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.REPLACEMENT_MODULE},
+                                            new boolean[]{false, false}
+                                    )
+                                    .tagResolvers(resolvers)
+                                    .build()
                             )
-                            .tagResolvers(resolvers)
+                            .string(original)
                             .build()
                     ));
                 }
@@ -305,17 +310,21 @@ public class ReplacementModuleImpl implements ReplacementModule {
         Localization.Message.Format.Replacement replacement = localization(messageContext.receiver());
         String symbols = StringUtils.repeat(replacement.spoilerSymbol(), length);
 
-        return Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
-                .module(this.name())
-                .sender(messageContext.sender())
-                .receiver(messageContext.receiver())
-                .message(replacement.values().getOrDefault("spoiler", ""))
-                .flags(messageContext.flags())
-                .flag(MessageFlag.PLAYER_MESSAGE, false)
-                .tagResolvers(
-                        messagePipeline.resolver("message_1", parsedSpoiler),
-                        messagePipeline.resolver("symbols", Component.text(symbols))
+        return Tag.selfClosingInserting(messagePipeline.build(StringMessageContext.builder()
+                .base(MessageContext.builder()
+                        .module(this.name())
+                        .sender(messageContext.sender())
+                        .receiver(messageContext.receiver())
+                        .message(replacement.values().getOrDefault("spoiler", ""))
+                        .flags(messageContext.flags())
+                        .flag(MessageFlag.PLAYER_MESSAGE, false)
+                        .tagResolvers(
+                                messagePipeline.resolver("message_1", parsedSpoiler),
+                                messagePipeline.resolver("symbols", Component.text(symbols))
+                        )
+                        .build()
                 )
+                .string(spoilerText)
                 .build()
         ));
     }
