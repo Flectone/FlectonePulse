@@ -61,10 +61,12 @@ public class BukkitProxy implements Proxy {
 
     @Nullable
     private Player getOnlinePlayer(FEntity sender) {
+        Player player = Bukkit.getPlayer(sender.uuid());
+        if (player != null && player.isOnline()) return player;
+
         return Bukkit.getOnlinePlayers().stream()
                 .map(Player.class::cast)
-                .filter(player -> !player.getUniqueId().equals(sender.uuid())) // we always need another player, because sender may no longer be on the server
                 .findAny()
-                .orElse(Bukkit.getPlayer(sender.uuid()));
+                .orElse(null);
     }
 }

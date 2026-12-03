@@ -34,11 +34,13 @@ public class PlayerDisconnectedProxyMessageListener implements PulseListener {
         if (event.name() != ModuleName.PLAYER_DISCONNECTED) return event;
 
         FEntity fEntity = event.sender();
-        if (fEntity instanceof FPlayer fPlayer && !fPlayer.isUnknown() && quitModule.isProxyMode()) {
-            quitModule.send(fPlayer, false, false, event.sentByThisServer());
-        }
-
         if (!event.sentByThisServer()) {
+            if (fEntity instanceof FPlayer fPlayer
+                    && !fPlayer.isUnknown()
+                    && quitModule.isProxyMode()) {
+                quitModule.send(fPlayer, false, false, false);
+            }
+
             UUID playerUUID = fEntity.uuid();
 
             // online -> offline player

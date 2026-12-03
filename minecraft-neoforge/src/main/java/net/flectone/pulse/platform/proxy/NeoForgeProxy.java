@@ -98,10 +98,13 @@ public class NeoForgeProxy implements Proxy {
         if (minecraftServer == null) return null;
 
         PlayerList playerList = minecraftServer.getPlayerList();
+
+        ServerPlayer player = playerList.getPlayer(sender.uuid());
+        if (player != null) return player;
+
         return playerList.getPlayers().stream()
-                .filter(player -> !player.getUUID().equals(sender.uuid())) // we always need another player, because sender may no longer be on the server
                 .findAny()
-                .orElse(playerList.getPlayer(sender.uuid()));
+                .orElse(null);
     }
 
 }

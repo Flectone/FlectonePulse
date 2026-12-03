@@ -5,7 +5,6 @@ import com.google.inject.Singleton;
 import net.flectone.pulse.dispatcher.MessageDispatcher;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.module.message.quit.listener.MinecraftPulseQuitListener;
-import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.platform.registry.ProxyRegistry;
@@ -21,12 +20,11 @@ public class MinecraftQuitModule extends QuitModuleImpl {
     public MinecraftQuitModule(FileFacade fileFacade,
                                MessageDispatcher messageDispatcher,
                                ModuleController moduleController,
-                               PlatformServerAdapter platformServerAdapter,
                                ProxyRegistry proxyRegistry,
                                PlayerSwitchService playerSwitchService,
                                SocialService socialService,
                                ListenerRegistry listenerRegistry) {
-        super(fileFacade, messageDispatcher, moduleController, platformServerAdapter, proxyRegistry, playerSwitchService, socialService, listenerRegistry);
+        super(fileFacade, messageDispatcher, moduleController, proxyRegistry, playerSwitchService, socialService, listenerRegistry);
 
         this.listenerRegistry = listenerRegistry;
     }

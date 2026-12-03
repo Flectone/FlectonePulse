@@ -17,7 +17,6 @@ import net.flectone.pulse.model.event.message.context.VanishMessageContext;
 import net.flectone.pulse.model.value.Range;
 import net.flectone.pulse.module.message.quit.listener.PulseQuitListener;
 import net.flectone.pulse.module.message.quit.listener.QuitProxyMessageListener;
-import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.proxy.RedisProxy;
 import net.flectone.pulse.platform.registry.ListenerRegistry;
@@ -32,7 +31,6 @@ public class QuitModuleImpl implements QuitModule {
     private final FileFacade fileFacade;
     private final MessageDispatcher messageDispatcher;
     private final ModuleController moduleController;
-    private final PlatformServerAdapter platformServerAdapter;
     private final ProxyRegistry proxyRegistry;
     private final PlayerSwitchService playerSwitchService;
     private final SocialService socialService;
@@ -78,15 +76,8 @@ public class QuitModuleImpl implements QuitModule {
         if (!fakeMessage && playerSwitchService.isSwitching(fPlayer.uuid())) return;
 
         boolean vanished = socialService.isVanished(fPlayer);
-        if (!isProxyMode() || fakeMessage) {
-            send(fPlayer, fakeMessage, vanished);
-            return;
-        }
 
-        // server does not accept requests from proxy, if there are no players
-        if (platformServerAdapter.isOnlyPlayerOnline(fPlayer.uuid())) {
-            send(fPlayer, false, vanished);
-        }
+        send(fPlayer, fakeMessage, vanished);
     }
 
     @Override

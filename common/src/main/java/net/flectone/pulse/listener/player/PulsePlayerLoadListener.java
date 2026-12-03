@@ -9,7 +9,6 @@ import net.flectone.pulse.constant.PlatformType;
 import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.listener.PulseListener;
-import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.Event;
 import net.flectone.pulse.model.event.player.PlayerLoadEvent;
@@ -104,11 +103,13 @@ public class PulsePlayerLoadListener implements PulseListener {
 
         // confirm player connection
         if (proxyRegistry.hasEnabledProxy()) {
+            FPlayer connectedPlayer = fPlayer;
+
             // this must be done after 2 tick so that minecraft has time to register a channel for the player,
             // otherwise message may not be sent to the proxy
             taskScheduler.runAsyncLater(() ->
-                            // send player uuid as metadata, and make sender UNKNOWN so as not to send unnecessary information
-                            proxySender.send(FEntity.unknown(), ModuleName.PLAYER_CONNECTED, _ -> {}, currentPlayerUUID),
+                            // sender is used to pick connection to the proxy, so it must be joining player
+                            proxySender.send(connectedPlayer, ModuleName.PLAYER_CONNECTED, _ -> {}, currentPlayerUUID),
                     5L
             );
         }
