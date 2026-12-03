@@ -308,7 +308,11 @@ public class DiscordSender {
             for (Localization.Integration.Discord.Embed.Field field : embed.fields()) {
                 if (StringUtils.isEmpty(field.name()) || StringUtils.isEmpty(field.value())) continue;
 
-                embedBuilder.addField(field.name(), field.value(), Boolean.TRUE.equals(field.inline()));
+                embedBuilder.addField(
+                        discordString.apply(field.name()),
+                        discordString.apply(field.value()),
+                        Boolean.TRUE.equals(field.inline())
+                );
             }
         }
 
