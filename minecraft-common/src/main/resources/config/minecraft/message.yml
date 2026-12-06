@@ -56,7 +56,7 @@ bubble:
   enable: true
   destination:
     type: "HEAD_TEXT"
-    visible_to_self: true
+    visible_to_self: false
     hide_when_sneaking: false
     filter_ignores: false
     movable: true
@@ -383,7 +383,7 @@ nameplate:
   refresh: 100
   destination:
     type: "HEAD_TEXT"
-    visible_to_self: true
+    visible_to_self: false
     hide_when_sneaking: false
     filter_ignores: false
     movable: false

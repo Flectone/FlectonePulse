@@ -53,7 +53,7 @@ public record Destination(
      * The head text settings used when the config leaves them out.
      */
     public static final HeadText DEFAULT_HEAD_TEXT = HeadText.builder()
-            .visibleToSelf(true)
+            .visibleToSelf(false)
             .hideWhenSneaking(false)
             .filterIgnores(false)
             .movable(true)
