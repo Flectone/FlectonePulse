@@ -72,7 +72,7 @@ public class WorldModuleImpl implements WorldModule {
         return messageContext.addTagResolver(messagePipeline.resolver(Set.of(MessagePipeline.ReplacementTag.WORLD.getTagName(), "world_prefix"), (_, _) -> {
             String worldPrefix = socialService.getSetting(fPlayer, SettingText.WORLD_PREFIX);
             if (StringUtils.isEmpty(worldPrefix)) return MessagePipeline.ReplacementTag.emptyTag();
-            if (!worldPrefix.contains("%")) return Tag.preProcessParsed(worldPrefix);
+            if (!StringUtils.containsAny(worldPrefix, '%', '<')) return Tag.preProcessParsed(worldPrefix);
 
             MessageContext worldContext = MessageContext.builder()
                     .module(this.name())

@@ -227,7 +227,7 @@ public class StreamModuleImpl implements StreamModule {
         return messageContext.addTagResolver(messagePipeline.resolver(Set.of(MessagePipeline.ReplacementTag.STREAM.getTagName(), "stream_prefix"), (_, _) -> {
             String streamPrefix = socialService.getSetting(fPlayer, SettingText.STREAM_PREFIX);
             if (StringUtils.isEmpty(streamPrefix)) return MessagePipeline.ReplacementTag.emptyTag();
-            if (!streamPrefix.contains("%")) return Tag.preProcessParsed(streamPrefix);
+            if (!StringUtils.containsAny(streamPrefix, '%', '<')) return Tag.preProcessParsed(streamPrefix);
 
             return Tag.inserting(messagePipeline.build(MessageContext.builder()
                     .module(this.name())

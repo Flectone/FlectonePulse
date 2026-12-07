@@ -240,7 +240,7 @@ public class MuteModuleImpl implements MuteModule {
         return messageContext.addTagResolver(messagePipeline.resolver(Set.of(MessagePipeline.ReplacementTag.MUTE.getTagName(), "mute_suffix"), (_, _) -> {
             String suffix = getMuteSuffix(fPlayer, messageContext.receiver());
             if (StringUtils.isEmpty(suffix)) return MessagePipeline.ReplacementTag.emptyTag();
-            if (!suffix.contains("%")) return Tag.preProcessParsed(suffix);
+            if (!StringUtils.containsAny(suffix, '%', '<')) return Tag.preProcessParsed(suffix);
 
             return Tag.inserting(messagePipeline.build(MessageContext.builder()
                     .module(this.name())

@@ -112,7 +112,7 @@ public class AfkModuleImpl implements AfkModule {
             if (StringUtils.isEmpty(afkSuffix)) return MessagePipeline.ReplacementTag.emptyTag();
 
             afkSuffix = Strings.CS.replace(afkSuffix, "<time>", getAfkDurationFormatted(fPlayer, messageContext.receiver()));
-            if (!afkSuffix.contains("%")) return Tag.preProcessParsed(afkSuffix);
+            if (!StringUtils.containsAny(afkSuffix, '%', '<')) return Tag.preProcessParsed(afkSuffix);
 
             return Tag.inserting(messagePipeline.build(MessageContext.builder()
                     .module(this.name())
