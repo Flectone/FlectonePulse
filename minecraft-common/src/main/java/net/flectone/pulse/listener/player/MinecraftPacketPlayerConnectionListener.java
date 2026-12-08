@@ -65,7 +65,7 @@ public class MinecraftPacketPlayerConnectionListener implements PacketListener {
         if (uuid == null) return;
 
         if (packetType == PacketType.Play.Client.TELEPORT_CONFIRM) {
-            headTextRender.remove(uuid, uuid);
+            headTextRender.updatePassengers(uuid);
             return;
         }
 
