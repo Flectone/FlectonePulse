@@ -2,7 +2,7 @@ plugins {
 	id "net.fabricmc.fabric-loom"
 }
 
-def versions = ["26.1"]
+def versions = ["26.1", "26.4"]
 def accessWidener = file("loader/src/main/resources/flectonepulse.accesswidener")
 
 loom {
