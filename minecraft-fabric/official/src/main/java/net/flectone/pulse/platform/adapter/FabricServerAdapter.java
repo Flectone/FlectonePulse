@@ -15,7 +15,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.PooledByteBufAllocator;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +65,6 @@ public class FabricServerAdapter implements PlatformServerAdapter {
     private final MinecraftPacketProvider packetProvider;
     private final AdventureHoverConverter adventureHoverConverter;
     private final FabricTpsTracker tpsTracker;
-    private final FLogger fLogger;
     private final ComponentDecorator componentDecorator;
     private final RandomGenerator randomGenerator;
     private final IconConverter iconConverter;
@@ -78,11 +76,7 @@ public class FabricServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = fabricFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        try {
-            minecraftServer.getCommands().getDispatcher().execute(command, minecraftServer.createCommandSourceStack());
-        } catch (CommandSyntaxException e) {
-            fLogger.warning(e);
-        }
+        minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command);
     }
 
     @Override
@@ -94,11 +88,7 @@ public class FabricServerAdapter implements PlatformServerAdapter {
         if (player == null) return;
 
         minecraftServer.execute(() -> {
-            try {
-                minecraftServer.getCommands().getDispatcher().execute(command, fabricVersionAdapter.createCommandSourceStack(player));
-            } catch (CommandSyntaxException e) {
-                fLogger.warning(e);
-            }
+            minecraftServer.getCommands().performPrefixedCommand(fabricVersionAdapter.createCommandSourceStack(player), command);
         });
     }
 
