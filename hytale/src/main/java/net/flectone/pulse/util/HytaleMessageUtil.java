@@ -2,6 +2,7 @@ package net.flectone.pulse.util;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.hypixel.hytale.protocol.Color;
 import lombok.RequiredArgsConstructor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -28,6 +29,17 @@ public class HytaleMessageUtil {
         }
 
         return Component.empty();
+    }
+
+    public Color toColor(Component component) {
+        return toColor(findFirstColor(component));
+    }
+
+    public Color toColor(String hex) {
+        String value = hex.startsWith("#") ? hex.substring(1) : hex;
+
+        int rgb = Integer.parseInt(value, 16);
+        return new Color((byte) (rgb >> 16), (byte) (rgb >> 8), (byte) rgb);
     }
 
 }

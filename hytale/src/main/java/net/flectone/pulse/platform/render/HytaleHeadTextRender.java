@@ -6,6 +6,7 @@ import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.math.vector.Transform;
+import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.ProjectileComponent;
@@ -30,6 +31,7 @@ import net.flectone.pulse.model.value.HeadText;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.serializer.ComponentSerializer;
+import net.flectone.pulse.util.HytaleMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.joml.Vector3d;
 import org.joml.Vector3f;
@@ -52,6 +54,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final ComponentSerializer componentSerializer;
     private final TaskScheduler taskScheduler;
+    private final HytaleMessageUtil hytaleMessageUtil;
 
     @With
     @Builder(toBuilder = true)
@@ -228,6 +231,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
 
         Component message = component.apply(holder);
         String bubbleText = componentSerializer.toPlain(message);
+        Color bubbleColor = hytaleMessageUtil.toColor(message);
         int componentHash = message.hashCode();
 
         HeadText finalHeadText = headText;
@@ -261,7 +265,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
                             .build();
 
                     holderEntities.set(i, entity);
-                    updateEntityComponent(entity, bubbleText);
+                    updateEntityComponent(entity, bubbleText, bubbleColor);
                     return List.copyOf(holderEntities);
                 }
             }
@@ -274,7 +278,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
             targetRow = shiftEntitiesAndGetRow(targetRow, holderEntities);
 
             long endTime = text.calculateEndTime();
-            Ref<EntityStore> entityStoreRef = spawn(world, playerRef, playerTransform, text, bubbleText, endTime);
+            Ref<EntityStore> entityStoreRef = spawn(world, playerRef, playerTransform, text, bubbleText, bubbleColor, endTime);
             if (entityStoreRef == null) return existing;
 
             holderEntities.add(HolderEntity.builder()
@@ -364,6 +368,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
                                              @NonNull Transform playerTransform,
                                              @NonNull HeadText text,
                                              @NonNull String bubbleText,
+                                             @NonNull Color bubbleColor,
                                              long endTime) {
         Holder<EntityStore> entityStoreHolder = EntityStore.REGISTRY.newHolder();
 
@@ -400,7 +405,9 @@ public class HytaleHeadTextRender implements HeadTextRender {
         }
 
         entityStoreHolder.putComponent(NetworkId.getComponentType(), new NetworkId((world.getEntityStore().getStore().getExternalData()).takeNextNetworkId()));
-        entityStoreHolder.putComponent(Nameplate.getComponentType(), new Nameplate(bubbleText));
+        Nameplate nameplate = new Nameplate(bubbleText);
+        nameplate.setColor(bubbleColor);
+        entityStoreHolder.putComponent(Nameplate.getComponentType(), nameplate);
         entityStoreHolder.putComponent(MountedComponent.getComponentType(),
                 MountedComponent.forEntity(
                         playerRef.getReference(),
@@ -441,11 +448,13 @@ public class HytaleHeadTextRender implements HeadTextRender {
         return targetRow;
     }
 
-    private void updateEntityComponent(@NonNull HolderEntity holderEntity, @NonNull String bubbleText) {
+    private void updateEntityComponent(@NonNull HolderEntity holderEntity, @NonNull String bubbleText, @NonNull Color bubbleColor) {
         Ref<EntityStore> ref = holderEntity.entityRef();
         if (!ref.isValid()) return;
 
-        ref.getStore().putComponent(ref, Nameplate.getComponentType(), new Nameplate(bubbleText));
+        Nameplate nameplate = new Nameplate(bubbleText);
+        nameplate.setColor(bubbleColor);
+        ref.getStore().putComponent(ref, Nameplate.getComponentType(), nameplate);
     }
 
     private void updateEntityPosition(@NonNull HolderEntity holderEntity, @NonNull PlayerRef playerRef) {

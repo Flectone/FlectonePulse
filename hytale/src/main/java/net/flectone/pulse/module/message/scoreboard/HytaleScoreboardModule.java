@@ -3,6 +3,7 @@ package net.flectone.pulse.module.message.scoreboard;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -18,8 +19,10 @@ import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.serializer.ComponentSerializer;
 import net.flectone.pulse.service.SocialService;
+import net.flectone.pulse.util.HytaleMessageUtil;
 import net.kyori.adventure.text.Component;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +38,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final ModuleController moduleController;
     private final ComponentSerializer componentSerializer;
+    private final HytaleMessageUtil hytaleMessageUtil;
 
     @Inject
     public HytaleScoreboardModule(FileFacade fileFacade,
@@ -44,7 +48,8 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
                                   PlatformPlayerAdapter platformPlayerAdapter,
                                   ModuleController moduleController,
                                   ComponentSerializer componentSerializer,
-                                  SocialService socialService) {
+                                  SocialService socialService,
+                                  HytaleMessageUtil hytaleMessageUtil) {
         super(fileFacade, listenerRegistry, platformPlayerAdapter, socialService);
 
         this.taskScheduler = taskScheduler;
@@ -52,6 +57,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
         this.platformPlayerAdapter = platformPlayerAdapter;
         this.moduleController = moduleController;
         this.componentSerializer = componentSerializer;
+        this.hytaleMessageUtil = hytaleMessageUtil;
     }
 
     @Override
@@ -64,7 +70,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
                 if (!teamMap.containsKey(fPlayer.uuid())) return;
 
                 CustomName customName = createNameplate(fPlayer);
-                sendPacket(fPlayer.uuid(), customName.value());
+                sendPacket(fPlayer.uuid(), customName.value(), customName.color());
 
                 teamMap.put(fPlayer.uuid(), customName);
 
@@ -76,7 +82,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
     public void onDisable() {
         super.onDisable();
 
-        teamMap.forEach((uuid, customName) -> sendPacket(uuid, customName.original()));
+        teamMap.forEach((uuid, customName) -> sendPacket(uuid, customName.original(), null));
         teamMap.clear();
     }
 
@@ -86,7 +92,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
             if (moduleController.isDisabledFor(this, fPlayer)) return;
 
             CustomName customName = createNameplate(fPlayer);
-            sendPacket(fPlayer.uuid(), customName.value());
+            sendPacket(fPlayer.uuid(), customName.value(), customName.color());
 
             teamMap.put(fPlayer.uuid(), customName);
         }, 20L);
@@ -101,11 +107,11 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
             if (customName == null) return;
 
             teamMap.remove(fPlayer.uuid());
-            sendPacket(fPlayer.uuid(), customName.original());
+            sendPacket(fPlayer.uuid(), customName.original(), null);
         });
     }
 
-    private void sendPacket(@NonNull UUID uuid, @NonNull String newName) {
+    private void sendPacket(@NonNull UUID uuid, @NonNull String newName, @Nullable Color color) {
         if (!(platformPlayerAdapter.convertToPlatformPlayer(uuid) instanceof PlayerRef playerRef)) return;
 
         Ref<EntityStore> storeRef = playerRef.getReference();
@@ -117,13 +123,14 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
             Nameplate nameplate = storeRef.getStore().getComponent(storeRef, Nameplate.getComponentType());
             if (nameplate != null) {
                 nameplate.setText(newName);
+                nameplate.setColor(color);
             }
         });
     }
 
     @NonNull
     private CustomName createNameplate(@NonNull FPlayer fPlayer) {
-        if (isInvisibleNameFor(fPlayer)) return new CustomName(fPlayer.name(), "");
+        if (isInvisibleNameFor(fPlayer)) return new CustomName(fPlayer.name(), "", null);
 
         Component displayName = Component.text(fPlayer.name());
 
@@ -149,9 +156,20 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
             );
         }
 
-        return new CustomName(fPlayer.name(), componentSerializer.toPlain(prefix.append(displayName).append(suffix)));
+        Color color = hytaleMessageUtil.toColor(messagePipeline.build(MessageContext.builder()
+                .module(this.name())
+                .sender(fPlayer)
+                .message(config().color())
+                .build()
+        ));
+
+        return new CustomName(
+                fPlayer.name(),
+                componentSerializer.toPlain(prefix.append(displayName).append(suffix)),
+                color
+        );
     }
 
-    private record CustomName(String original, String value) {
+    private record CustomName(String original, String value, @Nullable Color color) {
     }
 }
