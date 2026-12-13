@@ -6,7 +6,7 @@ import com.hypixel.hytale.builtin.mounts.MountedComponent;
 import com.hypixel.hytale.component.*;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.math.vector.Transform;
-import com.hypixel.hytale.protocol.MountController;
+import com.hypixel.hytale.protocol.MovementControllerType;
 import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.entity.entities.ProjectileComponent;
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
@@ -402,10 +402,12 @@ public class HytaleHeadTextRender implements HeadTextRender {
         entityStoreHolder.putComponent(NetworkId.getComponentType(), new NetworkId((world.getEntityStore().getStore().getExternalData()).takeNextNetworkId()));
         entityStoreHolder.putComponent(Nameplate.getComponentType(), new Nameplate(bubbleText));
         entityStoreHolder.putComponent(MountedComponent.getComponentType(),
-                new MountedComponent(
+                MountedComponent.forEntity(
                         playerRef.getReference(),
+                        MountedComponent.DRIVER_SEAT_INDEX,
+                        null,
                         new Vector3f(0.0F, 0.0F, 0.0F),
-                        MountController.Minecart
+                        MovementControllerType.Minecart
                 )
         );
 
@@ -463,7 +465,13 @@ public class HytaleHeadTextRender implements HeadTextRender {
         store.putComponent(
                 ref,
                 MountedComponent.getComponentType(),
-                new MountedComponent(playerRef.getReference(), new Vector3f(offsetX, offsetY, offsetZ), mounted.getControllerType())
+                MountedComponent.forEntity(
+                        playerRef.getReference(),
+                        mounted.getSeatIndex(),
+                        mounted.getAnchorNodeName(),
+                        new Vector3f(offsetX, offsetY, offsetZ),
+                        mounted.getMovementControllerType()
+                )
         );
     }
 

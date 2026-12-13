@@ -19,7 +19,7 @@ public class HytalyActionBarRender implements ActionBarRender {
     public void render(FPlayer fPlayer, Component component, int stayTicks) {
         long actionBarId = hudService.showActionBar(fPlayer, component);
 
-        HytaleServer.SCHEDULED_EXECUTOR.schedule(
+        HytaleServer.get().getTaskScheduler().schedule(
                 () -> hudService.hideActionBar(fPlayer, actionBarId),
                 (stayTicks + 20L) * 50,
                 TimeUnit.MILLISECONDS
@@ -27,3 +27,4 @@ public class HytalyActionBarRender implements ActionBarRender {
     }
 
 }
+

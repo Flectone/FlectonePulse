@@ -87,7 +87,7 @@ public class HytaleFlectonePulse implements FlectonePulse {
         taskScheduler.start();
 
         // update tick
-        tickTask = HytaleServer.SCHEDULED_EXECUTOR.scheduleWithFixedDelay(taskScheduler::onTick, 50L, 50L, TimeUnit.MILLISECONDS);
+        tickTask = HytaleServer.get().getTaskScheduler().scheduleWithFixedDelay(taskScheduler::onTick, 50L, 50L, TimeUnit.MILLISECONDS);
 
         get(FlectonePulseAPIImpl.class).onEnable();
     }
@@ -137,3 +137,4 @@ public class HytaleFlectonePulse implements FlectonePulse {
     }
 
 }
+
