@@ -345,6 +345,11 @@ public class HytaleHeadTextRender implements HeadTextRender {
         return passengers.isEmpty();
     }
 
+    @Override
+    public boolean isPerReceiver() {
+        return false;
+    }
+
     private boolean isExpired(@NonNull HolderEntity entity, boolean isSneaking, long now) {
         return !entity.entityRef().isValid()
                 || entity.isEnd(now)

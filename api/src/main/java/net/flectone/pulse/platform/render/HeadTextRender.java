@@ -148,4 +148,13 @@ public interface HeadTextRender {
      */
     boolean isCorrectHolder(@NonNull UUID holder);
 
+    /**
+     * Whether head text is rendered separately for every receiver.
+     *
+     * @return {@code true} if every receiver gets its own head text
+     */
+    default boolean isPerReceiver() {
+        return true;
+    }
+
 }

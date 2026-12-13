@@ -103,16 +103,23 @@ public class BubbleModuleImpl implements BubbleModule {
 
     private void addMessage(@NonNull FPlayer sender, @NonNull String message, Set<FPlayer> receivers) {
         if (!headTextRender.isCorrectHolder(sender.uuid())) return;
+        if (!headTextRender.isPerReceiver()) {
+            show(sender, sender, message);
+            return;
+        }
 
         Set<UUID> nearby = nearbyService.getNearbyPlayers(sender.uuid(), config().destination().headText().distance());
         if (nearby.isEmpty()) return;
 
         for (FPlayer receiver : receivers) {
-            if (receiver.isUnknown() || receiver.isConsole()) continue;
-            if (!nearby.contains(receiver.uuid())) continue;
+            if (!isVisibleReceiver(receiver, nearby)) continue;
 
             show(sender, receiver, message);
         }
+    }
+
+    private boolean isVisibleReceiver(@NonNull FPlayer receiver, @NonNull Set<UUID> nearby) {
+        return !receiver.isUnknown() && !receiver.isConsole() && nearby.contains(receiver.uuid());
     }
 
     private void show(@NonNull FPlayer sender, @NonNull FPlayer receiver, @NonNull String message) {

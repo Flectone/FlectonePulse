@@ -109,29 +109,44 @@ public class NameplateModuleImpl implements NameplateModule {
 
         Map<Long, Component> groupCache = isFullRefresh(fPlayer) ? null : new HashMap<>();
 
+        if (!headTextRender.isPerReceiver()) {
+            renderNameplate(fPlayer, fPlayer, headText, headTextBuilder, holderCoordinates, holderWorld, groupCache);
+            return;
+        }
+
         for (UUID player : nearbyService.getNearbyPlayers(fPlayer.uuid(), headText.distance())) {
             FPlayer viewer = fPlayerService.getFPlayer(player);
             if (viewer.isUnknown()) continue;
 
-            List<String> lines = localization(viewer).values().lines();
-            if (headText.maxCount() != lines.size()) {
-                headTextBuilder.maxCount(lines.size());
-            }
+            renderNameplate(fPlayer, viewer, headText, headTextBuilder, holderCoordinates, holderWorld, groupCache);
+        }
+    }
 
-            MessageFlag[] flags = {MessageFlag.MENTION_MODULE, MessageFlag.INTERACTIVE_CHAT_COMPAT, MessageFlag.QUESTIONANSWER_MODULE};
-            boolean[] states = {false, false, false};
+    private void renderNameplate(FPlayer holder,
+                                 FPlayer receiver,
+                                 HeadText headText,
+                                 HeadText.HeadTextBuilder headTextBuilder,
+                                 PlatformPlayerAdapter.Coordinates holderCoordinates,
+                                 String holderWorld,
+                                 Map<Long, Component> groupCache) {
+        List<String> lines = localization(receiver).values().lines();
+        if (headText.maxCount() != lines.size()) {
+            headTextBuilder.maxCount(lines.size());
+        }
 
-            for (int i = 0; i < lines.size(); i++) {
-                String line = lines.get(lines.size() - i - 1);
-                headTextRender.render(this.name(), fPlayer, viewer,receiver -> messagePipeline.build(MessageContext.builder()
-                        .module(this.name())
-                        .sender(fPlayer)
-                        .receiver(receiver)
-                        .message(line)
-                        .flags(flags, states)
-                        .build()
-                ), headTextBuilder.row(headText.row() + i).build(), holderCoordinates, holderWorld, groupCache);
-            }
+        MessageFlag[] flags = {MessageFlag.MENTION_MODULE, MessageFlag.INTERACTIVE_CHAT_COMPAT, MessageFlag.QUESTIONANSWER_MODULE};
+        boolean[] states = {false, false, false};
+
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(lines.size() - i - 1);
+            headTextRender.render(this.name(), holder, receiver, resolver -> messagePipeline.build(MessageContext.builder()
+                    .module(this.name())
+                    .sender(holder)
+                    .receiver(resolver)
+                    .message(line)
+                    .flags(flags, states)
+                    .build()
+            ), headTextBuilder.row(headText.row() + i).build(), holderCoordinates, holderWorld, groupCache);
         }
     }
 
