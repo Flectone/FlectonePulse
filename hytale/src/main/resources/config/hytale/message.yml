@@ -142,6 +142,7 @@ format:
     enable: true
     values:
       flectonepulse:
+        raw: false
         interval: 5
   condition:
     enable: true

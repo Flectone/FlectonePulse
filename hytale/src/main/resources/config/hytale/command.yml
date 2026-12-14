@@ -475,6 +475,18 @@ flectonepulse:
     enable: false
 geolocate:
   enable: true
+  url: "https://ipwho.is/<ip>"
+  fields:
+    status: "success"
+    country: "country"
+    region_name: "region"
+    city: "city"
+    timezone: "timezone.id"
+    offset: "timezone.offset"
+    mobile: ""
+    proxy: "security.proxy"
+    hosting: "security.hosting"
+    query: "ip"
   suggest_offline_players: true
   aliases:
   - "geolocate"
