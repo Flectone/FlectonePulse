@@ -177,17 +177,42 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @NonNull String getGamemode(@NonNull UUID uuid) {
+        String defaultGamemode = GameMode.Adventure.name().toUpperCase();
+
         PlayerRef playerRef = getPlayer(uuid);
-        if (playerRef == null) return GameMode.Adventure.name().toUpperCase();
+        if (playerRef == null) return defaultGamemode;
 
         Ref<EntityStore> entityStoreRef = playerRef.getReference();
-        if (entityStoreRef == null) return GameMode.Adventure.name().toUpperCase();
+        if (entityStoreRef == null) return defaultGamemode;
 
-        Player player = entityStoreRef.getStore().getComponent(playerRef.getReference(), Player.getComponentType());
-        if (player == null) return GameMode.Adventure.name().toUpperCase();
+        Store<EntityStore> store = entityStoreRef.getStore();
+        World world = store.getExternalData().getWorld();
+        if (world == null) return defaultGamemode;
+
+        if (world.isInThread()) {
+            return readGamemode(store, entityStoreRef, defaultGamemode);
+        }
+
+        CompletableFuture<String> completableFuture = new CompletableFuture<>();
+        world.execute(() -> {
+            try {
+                completableFuture.complete(readGamemode(store, entityStoreRef, defaultGamemode));
+            } catch (Exception _) {
+                completableFuture.complete(defaultGamemode);
+            }
+        });
+
+        return taskScheduler.await(completableFuture, defaultGamemode, "Player gamemode " + playerRef.getUsername());
+    }
+
+    private @NonNull String readGamemode(Store<EntityStore> store, Ref<EntityStore> entityStoreRef, String defaultGamemode) {
+        if (!entityStoreRef.isValid()) return defaultGamemode;
+
+        Player player = store.getComponent(entityStoreRef, Player.getComponentType());
+        if (player == null) return defaultGamemode;
 
         GameMode gameMode = player.getGameMode();
-        if (gameMode == null) return GameMode.Adventure.name().toUpperCase();
+        if (gameMode == null) return defaultGamemode;
 
         return gameMode.name().toUpperCase();
     }
@@ -210,48 +235,61 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
         Ref<EntityStore> storeRef = playerRef.getReference();
         if (storeRef == null) return null;
 
+        Store<EntityStore> store = storeRef.getStore();
+        World world = store.getExternalData().getWorld();
+        if (world == null) return null;
+
+        if (world.isInThread()) {
+            return readStatistics(store, storeRef);
+        }
+
         CompletableFuture<Statistics> completableFuture = new CompletableFuture<>();
 
-        storeRef.getStore().getExternalData().getWorld().execute(() -> {
-            if (playerRef.getReference() == null) {
+        world.execute(() -> {
+            try {
+                completableFuture.complete(readStatistics(store, storeRef));
+            } catch (Exception _) {
                 completableFuture.complete(null);
-                return;
             }
-
-            double health = 0;
-            double armor = 0;
-            double mana = 0;
-            double stamina = 0;
-            double damage = 0;
-
-            EntityStatMap statMap = playerRef.getReference().getStore().getComponent(playerRef.getReference(), EntityStatMap.getComponentType());
-            if (statMap != null) {
-                EntityStatValue healthValue = statMap.get(DefaultEntityStatTypes.getHealth());
-                if (healthValue != null) {
-                    health = healthValue.get();
-                }
-
-                EntityStatValue manaValue = statMap.get(DefaultEntityStatTypes.getMana());
-                if (manaValue != null) {
-                    mana = manaValue.get();
-                }
-
-                EntityStatValue staminaValue = statMap.get(DefaultEntityStatTypes.getStamina());
-                if (staminaValue != null) {
-                    stamina = staminaValue.get();
-                }
-            }
-
-            completableFuture.complete(new Statistics(
-                    health,
-                    armor,
-                    mana,
-                    stamina,
-                    damage
-            ));
         });
 
         return taskScheduler.await(completableFuture, null, "Player statistics " + playerRef.getUsername());
+    }
+
+    private @Nullable Statistics readStatistics(Store<EntityStore> store, Ref<EntityStore> storeRef) {
+        if (!storeRef.isValid()) return null;
+
+        double health = 0;
+        double armor = 0;
+        double mana = 0;
+        double stamina = 0;
+        double damage = 0;
+
+        EntityStatMap statMap = store.getComponent(storeRef, EntityStatMap.getComponentType());
+        if (statMap != null) {
+            EntityStatValue healthValue = statMap.get(DefaultEntityStatTypes.getHealth());
+            if (healthValue != null) {
+                health = healthValue.get();
+            }
+
+            EntityStatValue manaValue = statMap.get(DefaultEntityStatTypes.getMana());
+            if (manaValue != null) {
+                mana = manaValue.get();
+            }
+
+            EntityStatValue staminaValue = statMap.get(DefaultEntityStatTypes.getStamina());
+            if (staminaValue != null) {
+                stamina = staminaValue.get();
+            }
+        }
+
+        return new Statistics(
+                health,
+                armor,
+                mana,
+                stamina,
+                damage
+        );
     }
 
     @Override
@@ -309,29 +347,38 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
         PlayerRef playerRef = getPlayer(uuid);
         if (playerRef == null) return false;
 
-        Ref<EntityStore> ref = playerRef.getReference();
-        if (ref == null) return false;
+        Ref<EntityStore> storeRef = playerRef.getReference();
+        if (storeRef == null) return false;
 
-        Store<EntityStore> store = ref.getStore();
+        Store<EntityStore> store = storeRef.getStore();
         World world = store.getExternalData().getWorld();
+        if (world == null) return false;
+
+        if (world.isInThread()) {
+            return readIsDead(store, storeRef);
+        }
 
         CompletableFuture<Boolean> completableFuture = new CompletableFuture<>();
 
         world.execute(() -> {
-            EntityStatMap statMap = store.getComponent(ref, EntityStatMap.getComponentType());
-            boolean isDead = false;
-
-            if (statMap != null) {
-                EntityStatValue healthValue = statMap.get(DefaultEntityStatTypes.getHealth());
-                if (healthValue != null) {
-                    isDead = healthValue.get() <= 0;
-                }
+            try {
+                completableFuture.complete(readIsDead(store, storeRef));
+            } catch (Exception _) {
+                completableFuture.complete(false);
             }
-
-            completableFuture.complete(isDead);
         });
 
         return taskScheduler.await(completableFuture, false, "Dead status " + playerRef.getUsername());
+    }
+
+    private boolean readIsDead(Store<EntityStore> store, Ref<EntityStore> storeRef) {
+        if (!storeRef.isValid()) return false;
+
+        EntityStatMap statMap = store.getComponent(storeRef, EntityStatMap.getComponentType());
+        if (statMap == null) return false;
+
+        EntityStatValue healthValue = statMap.get(DefaultEntityStatTypes.getHealth());
+        return healthValue != null && healthValue.get() <= 0;
     }
 
     @Override
@@ -363,24 +410,32 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
         Ref<EntityStore> storeRef = playerRef.getReference();
         if (storeRef == null) return null;
 
+        Store<EntityStore> store = storeRef.getStore();
+        World world = store.getExternalData().getWorld();
+        if (world == null) return null;
+
+        if (world.isInThread()) {
+            return readItem(store, storeRef);
+        }
+
         CompletableFuture<Object> completableFuture = new CompletableFuture<>();
 
-        storeRef.getStore().getExternalData().getWorld().execute(() -> {
-            if (playerRef.getReference() == null) {
+        world.execute(() -> {
+            try {
+                completableFuture.complete(readItem(store, storeRef));
+            } catch (Exception _) {
                 completableFuture.complete(null);
-                return;
             }
-
-            InventoryComponent.Hotbar hotbarComponent = playerRef.getReference().getStore().getComponent(playerRef.getReference(), InventoryComponent.Hotbar.getComponentType());
-            if (hotbarComponent == null) {
-                completableFuture.complete(null);
-                return;
-            }
-
-            completableFuture.complete(hotbarComponent.getActiveItem());
         });
 
         return taskScheduler.await(completableFuture, null, "Player item " + playerRef.getUsername());
+    }
+
+    private @Nullable Object readItem(Store<EntityStore> store, Ref<EntityStore> storeRef) {
+        if (!storeRef.isValid()) return null;
+
+        InventoryComponent.Hotbar hotbarComponent = store.getComponent(storeRef, InventoryComponent.Hotbar.getComponentType());
+        return hotbarComponent == null ? null : hotbarComponent.getActiveItem();
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.protocol.Color;
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.file.FileFacade;
@@ -90,6 +91,7 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
     public void createOrUpdate(@NonNull FPlayer fPlayer) {
         taskScheduler.runAsyncLater(() -> {
             if (moduleController.isDisabledFor(this, fPlayer)) return;
+            if (!platformPlayerAdapter.isOnline(fPlayer.uuid())) return;
 
             CustomName customName = createNameplate(fPlayer);
             sendPacket(fPlayer.uuid(), customName.value(), customName.color());
@@ -117,7 +119,10 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
         Ref<EntityStore> storeRef = playerRef.getReference();
         if (storeRef == null) return;
 
-        storeRef.getStore().getExternalData().getWorld().execute(() -> {
+        World world = storeRef.getStore().getExternalData().getWorld();
+        if (world == null) return;
+
+        world.execute(() -> {
             if (!storeRef.isValid()) return;
 
             Nameplate nameplate = storeRef.getStore().getComponent(storeRef, Nameplate.getComponentType());

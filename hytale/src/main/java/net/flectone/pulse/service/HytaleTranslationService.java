@@ -35,6 +35,11 @@ public class HytaleTranslationService implements TranslationService {
         GlobalTranslator.translator().addSource(translator);
     }
 
+    @Override
+    public void onDisable() {
+        GlobalTranslator.translator().removeSource(translator);
+    }
+
     private static class FlectoneTranslator implements Translator {
 
         @Override

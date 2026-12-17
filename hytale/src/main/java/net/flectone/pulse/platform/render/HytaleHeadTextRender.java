@@ -90,14 +90,19 @@ public class HytaleHeadTextRender implements HeadTextRender {
 
                 if (coordinates == null
                         || !(platformPlayerAdapter.convertToPlatformPlayer(holder) instanceof PlayerRef playerRef)
-                        || playerRef.getReference() == null
                         || !isCorrectHolder(holder)) {
                     remove(holder);
                     return;
                 }
 
-                World holderWorld = playerRef.getReference().getStore().getExternalData().getWorld();
-                if (hasTeleported(current, coordinates, holderWorld)) {
+                Ref<EntityStore> holderRef = playerRef.getReference();
+                if (holderRef == null) {
+                    remove(holder);
+                    return;
+                }
+
+                World holderWorld = holderRef.getStore().getExternalData().getWorld();
+                if (holderWorld == null || hasTeleported(current, coordinates, holderWorld)) {
                     remove(holder);
                     return;
                 }
@@ -228,6 +233,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
         if (storeRef == null) return;
 
         World world = storeRef.getStore().getExternalData().getWorld();
+        if (world == null) return;
 
         Component message = component.apply(holder);
         String bubbleText = componentSerializer.toPlain(message);
@@ -242,62 +248,66 @@ public class HytaleHeadTextRender implements HeadTextRender {
 
         HeadText text = finalHeadText;
         Transform playerTransform = playerRef.getTransform();
-        world.execute(() -> activeBubbles.compute(holder.uuid(), (uuid, existing) -> {
-            List<HolderEntity> holderEntities = existing == null
-                    ? new ArrayList<>()
-                    : new ArrayList<>(existing);
+        world.execute(() -> {
+            if (!storeRef.isValid()) return;
 
-            int targetRow = text.row();
-            if (!text.movable()) {
-                for (int i = 0; i < holderEntities.size(); i++) {
-                    HolderEntity entity = holderEntities.get(i);
-                    if (entity.moduleName() != moduleName || entity.row() != targetRow) continue;
-                    if (!entity.entityRef().isValid()) continue;
+            activeBubbles.compute(holder.uuid(), (uuid, existing) -> {
+                List<HolderEntity> holderEntities = existing == null
+                        ? new ArrayList<>()
+                        : new ArrayList<>(existing);
 
-                    if (entity.componentHash() == componentHash) {
-                        return existing;
+                int targetRow = text.row();
+                if (!text.movable()) {
+                    for (int i = 0; i < holderEntities.size(); i++) {
+                        HolderEntity entity = holderEntities.get(i);
+                        if (entity.moduleName() != moduleName || entity.row() != targetRow) continue;
+                        if (!entity.entityRef().isValid()) continue;
+
+                        if (entity.componentHash() == componentHash) {
+                            return existing;
+                        }
+
+                        entity = entity.toBuilder()
+                                .headText(text)
+                                .endTime(text.calculateEndTime())
+                                .componentHash(componentHash)
+                                .build();
+
+                        holderEntities.set(i, entity);
+                        updateEntityComponent(entity, bubbleText, bubbleColor);
+                        return List.copyOf(holderEntities);
                     }
-
-                    entity = entity.toBuilder()
-                            .headText(text)
-                            .endTime(text.calculateEndTime())
-                            .componentHash(componentHash)
-                            .build();
-
-                    holderEntities.set(i, entity);
-                    updateEntityComponent(entity, bubbleText, bubbleColor);
-                    return List.copyOf(holderEntities);
                 }
-            }
 
-            long count = holderEntities.stream()
-                    .filter(entity -> entity.moduleName() == moduleName)
-                    .count();
-            if (count >= text.maxCount()) return existing;
+                long count = holderEntities.stream()
+                        .filter(entity -> entity.moduleName() == moduleName)
+                        .count();
+                if (count >= text.maxCount()) return existing;
 
-            targetRow = shiftEntitiesAndGetRow(targetRow, holderEntities);
+                targetRow = shiftEntitiesAndGetRow(targetRow, holderEntities);
 
-            long endTime = text.calculateEndTime();
-            Ref<EntityStore> entityStoreRef = spawn(world, playerRef, playerTransform, text, bubbleText, bubbleColor, endTime);
-            if (entityStoreRef == null) return existing;
+                long endTime = text.calculateEndTime();
+                Ref<EntityStore> entityStoreRef = spawn(world, storeRef, playerTransform, text, bubbleText, bubbleColor, endTime);
+                if (entityStoreRef == null) return existing;
 
-            holderEntities.add(HolderEntity.builder()
-                    .moduleName(moduleName)
-                    .entityRef(entityStoreRef)
-                    .world(world)
-                    .headText(text)
-                    .coordinates(holderCoordinates)
-                    .componentHash(componentHash)
-                    .row(targetRow)
-                    .endTime(endTime)
-                    .build()
-            );
-            holderEntities.sort(Comparator.comparingInt(HolderEntity::row));
+                holderEntities.add(HolderEntity.builder()
+                        .moduleName(moduleName)
+                        .entityRef(entityStoreRef)
+                        .world(world)
+                        .headText(text)
+                        .coordinates(holderCoordinates)
+                        .componentHash(componentHash)
+                        .row(targetRow)
+                        .endTime(endTime)
+                        .build()
+                );
+                holderEntities.sort(Comparator.comparingInt(HolderEntity::row));
 
-            holderEntities.forEach(entity -> updateEntityPosition(entity, playerRef));
+                holderEntities.forEach(entity -> updateEntityPosition(entity, playerRef));
 
-            return List.copyOf(holderEntities);
-        }));
+                return List.copyOf(holderEntities);
+            });
+        });
     }
 
     @Override
@@ -369,12 +379,14 @@ public class HytaleHeadTextRender implements HeadTextRender {
     }
 
     private @Nullable Ref<EntityStore> spawn(@NonNull World world,
-                                             @NonNull PlayerRef playerRef,
+                                             @NonNull Ref<EntityStore> holderRef,
                                              @NonNull Transform playerTransform,
                                              @NonNull HeadText text,
                                              @NonNull String bubbleText,
                                              @NonNull Color bubbleColor,
                                              long endTime) {
+        if (!holderRef.isValid()) return null;
+
         Holder<EntityStore> entityStoreHolder = EntityStore.REGISTRY.newHolder();
 
         ProjectileComponent projectileComponent = new ProjectileComponent("Projectile");
@@ -415,7 +427,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
         entityStoreHolder.putComponent(Nameplate.getComponentType(), nameplate);
         entityStoreHolder.putComponent(MountedComponent.getComponentType(),
                 MountedComponent.forEntity(
-                        playerRef.getReference(),
+                        holderRef,
                         MountedComponent.DRIVER_SEAT_INDEX,
                         null,
                         new Vector3f(0.0F, 0.0F, 0.0F),
@@ -466,6 +478,9 @@ public class HytaleHeadTextRender implements HeadTextRender {
         Ref<EntityStore> ref = holderEntity.entityRef();
         if (!ref.isValid()) return;
 
+        Ref<EntityStore> holderRef = playerRef.getReference();
+        if (holderRef == null || !holderRef.isValid()) return;
+
         Store<EntityStore> store = ref.getStore();
 
         MountedComponent mounted = store.getComponent(ref, MountedComponent.getComponentType());
@@ -480,7 +495,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
                 ref,
                 MountedComponent.getComponentType(),
                 MountedComponent.forEntity(
-                        playerRef.getReference(),
+                        holderRef,
                         mounted.getSeatIndex(),
                         mounted.getAnchorNodeName(),
                         new Vector3f(offsetX, offsetY, offsetZ),

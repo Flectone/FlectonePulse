@@ -41,7 +41,9 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
     private final HytaleComponentExtractor extractor;
     private final MessagePipeline messagePipeline;
     private final MessageDispatcher messageDispatcher;
+    private final FPlayerService fPlayerService;
     private final TaskScheduler taskScheduler;
+    private final HytaleListenerRegistry hytaleListenerRegistry;
     private final ModuleController moduleController;
     private final SocialService socialService;
     private final Gson gson;
@@ -65,12 +67,21 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
         this.extractor = extractor;
         this.messagePipeline = messagePipeline;
         this.messageDispatcher = messageDispatcher;
+        this.fPlayerService = fPlayerService;
         this.taskScheduler = taskScheduler;
+        this.hytaleListenerRegistry = hytaleListenerRegistry;
         this.moduleController = moduleController;
         this.socialService = socialService;
         this.gson = gson;
 
         hytaleListenerRegistry.register(javaPlugin -> javaPlugin.getEntityStoreRegistry().registerSystem(deathListener));
+    }
+
+    @Override
+    public void onEnable() {
+        super.onEnable();
+
+        extractor.reload();
 
         hytaleListenerRegistry.registerOutboundFilter((playerRef, packet) -> {
             if (!moduleController.isEnable(this)) return false;
@@ -85,13 +96,6 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
 
             return false;
         });
-    }
-
-    @Override
-    public void onEnable() {
-        super.onEnable();
-
-        extractor.reload();
     }
 
     public void send(FPlayer fPlayer, ParsedComponent parsedComponent) {

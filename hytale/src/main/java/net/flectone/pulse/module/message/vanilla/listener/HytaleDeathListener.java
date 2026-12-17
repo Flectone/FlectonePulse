@@ -12,6 +12,7 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DeathSystems;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import lombok.RequiredArgsConstructor;
+import net.flectone.pulse.config.Message;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.module.message.vanilla.HytaleVanillaModule;
 import net.flectone.pulse.module.message.vanilla.extractor.HytaleComponentExtractor;
@@ -55,21 +56,18 @@ public class HytaleDeathListener extends DeathSystems.OnDeathSystem {
         Map<Integer, Object> arguments = HashMap.newHashMap(2);
         arguments.put(0, fTarget);
 
+        String translationKey;
         if (deathComponent.getDeathMessage() != null) {
             arguments.put(1, hytaleComponentExtractor.extractArguments(deathComponent.getDeathMessage().getFormattedMessage()).get(0));
-
-            hytaleVanillaModuleInstance.send(fTarget, new ParsedComponent(
-                    DEATH_KILLED_BY_TRANSLATION_KEY,
-                    hytaleComponentExtractor.getVanillaMessage(DEATH_KILLED_BY_TRANSLATION_KEY),
-                    arguments
-            ));
+            translationKey = DEATH_KILLED_BY_TRANSLATION_KEY;
         } else {
-            hytaleVanillaModuleInstance.send(fTarget, new ParsedComponent(
-                    DEATH_TRANSLATION_KEY,
-                    hytaleComponentExtractor.getVanillaMessage(DEATH_TRANSLATION_KEY),
-                    arguments
-            ));
+            translationKey = DEATH_TRANSLATION_KEY;
         }
+
+        Message.Vanilla.VanillaMessage vanillaMessage = hytaleComponentExtractor.getVanillaMessage(translationKey);
+        if (vanillaMessage == null) return;
+
+        hytaleVanillaModuleInstance.send(fTarget, new ParsedComponent(translationKey, vanillaMessage, arguments));
 
     }
 

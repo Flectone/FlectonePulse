@@ -8,6 +8,7 @@ import com.hypixel.hytale.event.EventRegistry;
 import com.hypixel.hytale.event.IBaseEvent;
 import com.hypixel.hytale.protocol.packets.interface_.UpdateLanguage;
 import com.hypixel.hytale.server.core.io.adapter.PacketAdapters;
+import com.hypixel.hytale.server.core.io.adapter.PacketFilter;
 import com.hypixel.hytale.server.core.io.adapter.PlayerPacketFilter;
 import com.hypixel.hytale.server.core.io.adapter.PlayerPacketWatcher;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
@@ -38,6 +39,8 @@ public class HytaleListenerRegistry extends ListenerRegistryImpl {
 
     // don't clear these listeners
     private final List<HytaleListener> listeners = new CopyOnWriteArrayList<>();
+    private final List<PacketFilter> inboundPacketFilters = new CopyOnWriteArrayList<>();
+    private final List<PacketFilter> outboundPacketFilters = new CopyOnWriteArrayList<>();
     private final AtomicBoolean languageListenerRegistered = new AtomicBoolean(false);
 
     private final FileFacade fileFacade;
@@ -78,7 +81,6 @@ public class HytaleListenerRegistry extends ListenerRegistryImpl {
         register(HytalePlayerConnectionListener.class);
         register(HytalePulseModuleEnableListener.class);
 
-        // Hytale has no way to remove packet listener
         if (languageListenerRegistered.compareAndSet(false, true)) {
             registerInboundWatcher((playerRef, packet) -> {
                 if (packet instanceof UpdateLanguage updateLanguage) {
@@ -100,19 +102,44 @@ public class HytaleListenerRegistry extends ListenerRegistryImpl {
     }
 
     public void registerOutboundFilter(PlayerPacketFilter packetFilter) {
-        PacketAdapters.registerOutbound(packetFilter);
+        outboundPacketFilters.add(PacketAdapters.registerOutbound(packetFilter));
     }
 
     public void registerOutboundWatcher(PlayerPacketWatcher packetWatcher) {
-        PacketAdapters.registerOutbound(packetWatcher);
+        outboundPacketFilters.add(PacketAdapters.registerOutbound(packetWatcher));
     }
 
     public void registerInboundFilter(PlayerPacketFilter packetFilter) {
-        PacketAdapters.registerInbound(packetFilter);
+        inboundPacketFilters.add(PacketAdapters.registerInbound(packetFilter));
     }
 
     public void registerInboundWatcher(PlayerPacketWatcher packetWatcher) {
-        PacketAdapters.registerInbound(packetWatcher);
+        inboundPacketFilters.add(PacketAdapters.registerInbound(packetWatcher));
+    }
+
+    @Override
+    public void unregisterAll() {
+        super.unregisterAll();
+
+        for (PacketFilter filter : inboundPacketFilters) {
+            try {
+                PacketAdapters.deregisterInbound(filter);
+            } catch (IllegalArgumentException _) {
+                // already deregistered
+            }
+        }
+        inboundPacketFilters.clear();
+
+        for (PacketFilter filter : outboundPacketFilters) {
+            try {
+                PacketAdapters.deregisterOutbound(filter);
+            } catch (IllegalArgumentException _) {
+                // already deregistered
+            }
+        }
+        outboundPacketFilters.clear();
+
+        languageListenerRegistered.set(false);
     }
 
     @Override

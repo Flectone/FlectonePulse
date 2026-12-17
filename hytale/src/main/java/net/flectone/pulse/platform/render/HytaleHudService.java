@@ -53,7 +53,10 @@ public class HytaleHudService {
     }
 
     private void execute(FPlayer fPlayer, Consumer<HytaleHud> action) {
-        if (!(platformPlayerAdapter.convertToPlatformPlayer(fPlayer) instanceof PlayerRef playerRef)) return;
+        if (!(platformPlayerAdapter.convertToPlatformPlayer(fPlayer) instanceof PlayerRef playerRef)) {
+            playerHuds.remove(fPlayer.uuid());
+            return;
+        }
         if (!playerRef.isValid()) {
             playerHuds.remove(fPlayer.uuid());
             return;
@@ -66,6 +69,11 @@ public class HytaleHudService {
         if (world == null) return;
 
         world.execute(() -> {
+            if (!refStore.isValid()) {
+                playerHuds.remove(fPlayer.uuid());
+                return;
+            }
+
             Store<EntityStore> store = refStore.getStore();
             Player player = store.getComponent(refStore, Player.getComponentType());
             if (player == null) {

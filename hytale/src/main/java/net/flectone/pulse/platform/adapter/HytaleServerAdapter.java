@@ -48,6 +48,20 @@ public class HytaleServerAdapter implements PlatformServerAdapter {
     }
 
     @Override
+    public void dispatchCommand(@NonNull UUID uuid, @NonNull String command) {
+        HytaleServer hytaleServer = HytaleServer.get();
+        if (hytaleServer == null) return;
+
+        Universe universe = Universe.get();
+        if (universe == null) return;
+
+        PlayerRef playerRef = universe.getPlayer(uuid);
+        if (playerRef == null) return;
+
+        hytaleServer.getCommandManager().handleCommand(playerRef, command);
+    }
+
+    @Override
     public @NonNull String getTPS(FEntity entity) {
         Universe universe = Universe.get();
         if (universe == null) return "";

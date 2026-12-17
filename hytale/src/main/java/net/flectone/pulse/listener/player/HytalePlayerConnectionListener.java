@@ -15,15 +15,17 @@ import net.flectone.pulse.model.event.player.PlayerQuitEvent;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.FPlayerService;
 
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class HytalePlayerConnectionListener implements HytaleListener {
 
-    private final Set<UUID> disconnectPlayers = new CopyOnWriteArraySet<>();
+    private static final long DISCONNECT_DEBOUNCE_MILLIS = 1000L;
+
+    private final Map<UUID, Long> disconnectPlayers = new ConcurrentHashMap<>();
 
     private final FPlayerService fPlayerService;
     private final EventDispatcher eventDispatcher;
@@ -33,6 +35,7 @@ public class HytalePlayerConnectionListener implements HytaleListener {
     // then use PlayerConnectEvent
     public void onPlayerConnectEvent(PlayerConnectEvent event) {
         UUID uuid = event.getPlayerRef().getUuid();
+        disconnectPlayers.remove(uuid);
 
         taskScheduler.runAsync(() -> {
             FPlayer fPlayer = fPlayerService.getFPlayer(uuid);
@@ -47,13 +50,22 @@ public class HytalePlayerConnectionListener implements HytaleListener {
         });
     }
 
-    // PlayerDisconnectEvent can be called multiple times, so we need to keep first disconnect and remove it later
+    // PlayerDisconnectEvent can be called multiple times, so we debounce repeated disconnects
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
         UUID playerUUID = event.getPlayerRef().getUuid();
+        long now = System.currentTimeMillis();
 
-        if (!disconnectPlayers.add(playerUUID)) {
-            return;
-        }
+        boolean[] shouldProcess = {false};
+        disconnectPlayers.compute(playerUUID, (_, lastDisconnect) -> {
+            if (lastDisconnect != null && now - lastDisconnect < DISCONNECT_DEBOUNCE_MILLIS) {
+                return lastDisconnect;
+            }
+
+            shouldProcess[0] = true;
+            return now;
+        });
+
+        if (!shouldProcess[0]) return;
 
         taskScheduler.runAsync(() -> {
             FPlayer fPlayer = fPlayerService.getFPlayer(playerUUID);
@@ -68,7 +80,7 @@ public class HytalePlayerConnectionListener implements HytaleListener {
             }
         });
 
-        taskScheduler.runAsyncLater(() -> disconnectPlayers.remove(playerUUID));
+        taskScheduler.runAsyncLater(() -> disconnectPlayers.remove(playerUUID, now));
     }
 
 }

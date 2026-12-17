@@ -217,7 +217,7 @@ public class HytalePlaceholderAPIIntegration extends PlaceholderExpansion implem
                 return StringUtils.defaultString(value);
             }
 
-            return PlaceholderAPI.booleanValue(socialService.isSetting(fPlayer, params.toUpperCase()));
+            return PlaceholderAPI.booleanValue(socialService.isSetting(fPlayer, conditionName.toUpperCase()));
         }
 
         return switch (params) {
@@ -258,7 +258,7 @@ public class HytalePlaceholderAPIIntegration extends PlaceholderExpansion implem
             }
 
         } catch (IllegalStateException e) {
-            if (e.getMessage().contains("Assert not in thread!")) {
+            if (e.getMessage() != null && e.getMessage().contains("Assert not in thread!")) {
                 String syncMessage = syncSetPlaceholders(fPlayer, fReceiver, message);
                 if (syncMessage != null) {
                     message = syncMessage;

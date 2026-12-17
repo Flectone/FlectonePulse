@@ -23,6 +23,7 @@ public class HytaleBubbleListener implements HytaleListener {
     private final ModuleController moduleController;
 
     public void onPlayerChatEvent(PlayerChatEvent event) {
+        if (event.isCancelled()) return;
         if (moduleController.isEnable(chatModule) || !moduleController.isEnable(bubbleModule)) return;
 
         FPlayer fPlayer = fPlayerService.getFPlayer(event.getSender().getUuid());

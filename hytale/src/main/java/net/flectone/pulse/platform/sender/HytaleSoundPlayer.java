@@ -45,6 +45,8 @@ public class HytaleSoundPlayer implements SoundPlayer {
         if (playerStoreRef == null) return;
 
         World world = playerStoreRef.getStore().getExternalData().getWorld();
+        if (world == null) return;
+
         EntityStore worldStore = world.getEntityStore();
 
         int index = SoundEvent.getAssetMap().getIndex(sound.name());
@@ -54,7 +56,9 @@ public class HytaleSoundPlayer implements SoundPlayer {
                 .findAny()
                 .orElse(SoundCategory.UI);
 
-        playerStoreRef.getStore().getExternalData().getWorld().execute(() -> {
+        world.execute(() -> {
+            if (!playerStoreRef.isValid()) return;
+
             TransformComponent transform = worldStore.getStore().getComponent(playerStoreRef, EntityModule.get().getTransformComponentType());
             if (transform == null) return;
 

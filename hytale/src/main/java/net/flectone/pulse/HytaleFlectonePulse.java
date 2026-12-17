@@ -59,7 +59,7 @@ public class HytaleFlectonePulse implements FlectonePulse {
         try {
             libraryResolver.loadLibraries();
         } catch (RuntimeException e) {
-            if (e.getMessage().contains("Failed to download library")) {
+            if (e.getMessage() != null && e.getMessage().contains("Failed to download library")) {
                 fLogger.log(LogLevel.ERROR, "\n\n====================\n A problem occurred while downloading the libraries, perhaps you do not have access to repository. \n Try downloading the libraries manually from https://flectone.net/files/r/FlectonePulse-libraries.zip and extract them into FlectonePulse folder \n====================\n");
             }
 
@@ -96,14 +96,12 @@ public class HytaleFlectonePulse implements FlectonePulse {
     public void onDisable() {
         if (!isReady()) return;
 
-        try {
-            get(FlectonePulseAPIImpl.class).onDisable();
-        } finally {
-            if (tickTask != null) {
-                tickTask.cancel(false);
-                tickTask = null;
-            }
+        if (tickTask != null) {
+            tickTask.cancel(false);
+            tickTask = null;
         }
+
+        get(FlectonePulseAPIImpl.class).onDisable();
     }
 
     @Override

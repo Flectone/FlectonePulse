@@ -232,6 +232,8 @@ public class HytaleMenuBuilder implements MenuBuilder {
     }
 
     private void openPage(PlayerRef playerRef, Ref<EntityStore> refStore, Component title, List<MenuButton> buttons) {
+        if (!refStore.isValid()) return;
+
         Store<EntityStore> store = refStore.getStore();
         Player player = store.getComponent(refStore, Player.getComponentType());
         if (player == null) return;
