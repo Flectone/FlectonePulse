@@ -34,6 +34,7 @@ import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.resolver.ReflectionResolver;
+import net.flectone.pulse.scheduler.CompletablePulseTask;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.ModerationService;
@@ -305,7 +306,12 @@ public class BukkitPlaceholderAPIIntegration extends PlaceholderExpansion implem
                 CompletableFuture<String> completableFuture = new CompletableFuture<>();
 
                 String finalMessage = message;
-                taskScheduler.runRegion(regionFPlayer, () -> completableFuture.complete(setPlaceholders(fPlayer, fReceiver, finalMessage, false)));
+                CompletablePulseTask regionTask = taskScheduler.runRegion(regionFPlayer, () -> completableFuture.complete(setPlaceholders(fPlayer, fReceiver, finalMessage, false)));
+                regionTask.future().whenComplete((_, throwable) -> {
+                    if (throwable != null && !completableFuture.isDone()) {
+                        completableFuture.cancel(false);
+                    }
+                });
 
                 return taskScheduler.await(completableFuture, finalMessage, "Placeholders of " + fPlayer.name());
             }
