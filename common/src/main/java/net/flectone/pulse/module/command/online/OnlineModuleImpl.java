@@ -118,16 +118,16 @@ public class OnlineModuleImpl implements OnlineModule {
                                     .message(switch (type.toUpperCase()) {
                                         case "FIRST" -> timeFormatter.format(
                                                 fPlayer,
-                                                TimeType.FIRST.getTime(fPlayer, playTime),
+                                                TimeType.FIRST.getTime(targetFPlayer, playTime),
                                                 localization.formatFirst()
                                         );
                                         case "LAST" -> platformPlayerAdapter.isOnline(targetFPlayer) && socialService.canSeeVanished(targetFPlayer, fPlayer)
                                                 ? localization.formatCurrent()
-                                                : timeFormatter.format(fPlayer, TimeType.LAST.getTime(fPlayer, playTime), localization.formatLast());
+                                                : timeFormatter.format(fPlayer, TimeType.LAST.getTime(targetFPlayer, playTime), localization.formatLast());
                                         default -> Strings.CS.replace(
                                                 timeFormatter.format(
                                                         fPlayer,
-                                                        type.equalsIgnoreCase("TOTAL") ? TimeType.TOTAL.getTime(fPlayer, playTime) : TimeType.TOTAL_DYNAMIC.getTime(fPlayer, playTime),
+                                                        type.equalsIgnoreCase("TOTAL") ? TimeType.TOTAL.getTime(targetFPlayer, playTime) : TimeType.TOTAL_DYNAMIC.getTime(targetFPlayer, playTime),
                                                         localization.formatTotal()
                                                 ),
                                                 "<sessions>",
@@ -202,7 +202,7 @@ public class OnlineModuleImpl implements OnlineModule {
         PlayTime playTime = playtimeService.getPlayTime(fPlayer);
         if (playTime == null) return 0;
 
-        return (int) type.getTime(fPlayer, playTime) / 1000;
+        return (int) (type.getTime(fPlayer, playTime) / 1000L);
     }
 
     @NonNull

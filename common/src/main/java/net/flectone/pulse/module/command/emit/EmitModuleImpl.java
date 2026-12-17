@@ -207,8 +207,9 @@ public class EmitModuleImpl implements EmitModule {
     private Destination parseDestination(String string) {
         try {
             int startIndexBracket = string.indexOf("{");
-            if (startIndexBracket == -1) {
-                String type = string.split(" ")[0];
+            int firstSpace = string.indexOf(' ');
+            if (startIndexBracket == -1 || (firstSpace != -1 && startIndexBracket > firstSpace)) {
+                String type = firstSpace == -1 ? string : string.substring(0, firstSpace);
                 return Destination.fromJson(Map.of("type", type));
             }
 
@@ -305,7 +306,8 @@ public class EmitModuleImpl implements EmitModule {
     @Override
     public String parseMessage(Destination destination, String string) {
         int startIndexBracket = string.indexOf("{");
-        if (startIndexBracket == -1) {
+        int firstSpace = string.indexOf(' ');
+        if (startIndexBracket == -1 || (firstSpace != -1 && startIndexBracket > firstSpace)) {
             String typeName = destination.type().name();
             if (string.startsWith(typeName + " ")) {
                 return string.substring(typeName.length()).trim();

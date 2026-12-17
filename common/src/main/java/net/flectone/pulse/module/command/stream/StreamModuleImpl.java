@@ -244,6 +244,8 @@ public class StreamModuleImpl implements StreamModule {
     @Override
     public TagResolver urlTag(FEntity sender, FPlayer receiver, String urls) {
         return messagePipeline.resolver("urls", (_, _) -> {
+            if (StringUtils.isEmpty(urls)) return MessagePipeline.ReplacementTag.emptyTag();
+
             String template = localization(receiver).urlTemplate();
 
             return Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()

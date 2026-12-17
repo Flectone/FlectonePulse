@@ -32,6 +32,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -61,7 +62,7 @@ public class MinesweeperModuleImpl implements MinesweeperModule {
                 .optional(promptNumber + " " + 1, commandParserProvider.integerParser(0, config().maxRow()), DefaultValue.constant(-1))
                 .optional(promptNumber + " " + 2, commandParserProvider.integerParser(0, config().maxColumn()), DefaultValue.constant(-1))
                 .optional(promptNumber + " " + 3, commandParserProvider.integerParser(0, config().maxRow() * config().maxColumn() - Math.min(9, config().maxRow() * config().maxColumn())), DefaultValue.constant(config().defaultMine()))
-                .optional(promptNumber + " " + 4, commandParserProvider.integerParser(), DefaultValue.constant(randomGenerator.nextInt(Integer.MAX_VALUE)))
+                .optional(promptNumber + " " + 4, commandParserProvider.integerParser())
         );
 
         listenerRegistry.register(MinesweeperPulseListener.class);
@@ -180,7 +181,8 @@ public class MinesweeperModuleImpl implements MinesweeperModule {
             return;
         }
 
-        int seed = commandContext.get(promptNumber + " " + 4);
+        Optional<Integer> optionalSeed = commandContext.optional(promptNumber + " " + 4);
+        int seed = optionalSeed.orElseGet(() -> randomGenerator.nextInt(Integer.MAX_VALUE));
         Minesweeper minesweeper = new Minesweeper(rowCount, columnCount, mineCount, seed);
 
         playerGames.put(fPlayer.uuid(), minesweeper);

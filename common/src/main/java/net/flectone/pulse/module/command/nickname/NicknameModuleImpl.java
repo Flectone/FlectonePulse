@@ -33,6 +33,7 @@ import net.flectone.pulse.platform.sender.ProxySender;
 import net.flectone.pulse.resolver.ProfileResolver;
 import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.SocialService;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.context.CommandContext;
@@ -75,6 +76,7 @@ public class NicknameModuleImpl implements NicknameModule {
             try {
                 allowedPredicate = Pattern.compile(config().allowedInput()).asMatchPredicate();
             } catch (PatternSyntaxException e) {
+                allowedPredicate = null;
                 fLogger.warning(e);
             }
         }
@@ -239,6 +241,7 @@ public class NicknameModuleImpl implements NicknameModule {
 
             // resolve receiver localization
             Localization.Command.Nickname localization = localization(messageContext.receiver());
+            String displayTemplate = permissionChecker.check(messageContext.receiver(), permission().see()) ? localization.displaySee() : localization.display();
 
             if (value == null) {
                 String defaultNickname = localization.defaultNickname();
@@ -248,18 +251,39 @@ public class NicknameModuleImpl implements NicknameModule {
                     return Tag.preProcessParsed(profileResolver.resolveName(messageContext.sender()));
                 }
 
-                value = defaultNickname;
+                return Tag.inserting(messagePipeline.build(MessageContext.builder()
+                        .module(this.name())
+                        .sender(messageContext.sender())
+                        .receiver(messageContext.receiver())
+                        .message(Strings.CS.replace(displayTemplate, "<value>", defaultNickname))
+                        .flags(messageContext.flags())
+                        .flags(
+                                new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.NICKNAME_MODULE, MessageFlag.ICU_MODULE},
+                                new boolean[]{false, false, true}
+                        )
+                        .build()
+                ));
             }
+
+            Component nicknameComponent = messagePipeline.build(MessageContext.builder()
+                    .module(this.name())
+                    .sender(messageContext.sender())
+                    .receiver(messageContext.receiver())
+                    .message(value)
+                    .flags(messageContext.flags())
+                    .flags(
+                            new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.NICKNAME_MODULE, MessageFlag.ICU_MODULE},
+                            new boolean[]{true, false, true}
+                    )
+                    .build()
+            );
 
             return Tag.inserting(messagePipeline.build(MessageContext.builder()
                     .module(this.name())
                     .sender(messageContext.sender())
                     .receiver(messageContext.receiver())
-                    .message(Strings.CS.replace(
-                            permissionChecker.check(messageContext.receiver(), permission().see()) ? localization.displaySee() : localization.display(),
-                            "<value>",
-                            value
-                    ))
+                    .message(displayTemplate)
+                    .tagResolver(messagePipeline.resolver("value", (_, _) -> Tag.inserting(nicknameComponent)))
                     .flags(messageContext.flags())
                     .flags(
                             new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.NICKNAME_MODULE, MessageFlag.ICU_MODULE},

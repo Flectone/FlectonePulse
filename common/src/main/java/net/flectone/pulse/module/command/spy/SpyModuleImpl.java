@@ -167,13 +167,15 @@ public class SpyModuleImpl implements SpyModule {
     @Override
     public void checkCommand(@NonNull UUID player, @Nullable String command) {
         if (!moduleController.isEnable(this)) return;
-        if (StringUtils.isEmpty(command)) return;
+        if (StringUtils.isBlank(command)) return;
 
         taskScheduler.runAsync(() -> {
-            String[] arguments = command.split(" ");
+            String trimmedCommand = command.trim();
+            String[] arguments = trimmedCommand.split(" ");
+            if (arguments.length == 0 || arguments[0].isEmpty()) return;
 
-            String commandName = command.startsWith("/") ? arguments[0].substring(1) : arguments[0];
-            if (!needToSpy("command", commandName)) return;
+            String commandName = (trimmedCommand.startsWith("/") ? arguments[0].substring(1) : arguments[0]).toLowerCase(Locale.ROOT);
+            if (commandName.isEmpty() || !needToSpy("command", commandName)) return;
 
             FPlayer fPlayer = fPlayerService.getFPlayer(player);
             FPlayer fReceiver = arguments.length > 1 ? fPlayerService.getFPlayer(arguments[1]) : FPlayer.UNKNOWN;
@@ -262,7 +264,7 @@ public class SpyModuleImpl implements SpyModule {
 
         List<String> values = categories.get(category);
 
-        return values != null && values.contains(value);
+        return values != null && values.stream().anyMatch(entry -> entry.equalsIgnoreCase(value));
     }
 
     private String prepareMessage(String[] strings) {

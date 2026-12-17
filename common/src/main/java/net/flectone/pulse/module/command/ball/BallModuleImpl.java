@@ -67,7 +67,8 @@ public class BallModuleImpl implements BallModule {
     public void execute(FPlayer fPlayer, CommandContext<FPlayer> commandContext) {
         if (moduleController.isDisabledFor(this, fPlayer, true)) return;
 
-        int answer = randomUtil.nextInt(0, localization(FPlayer.UNKNOWN).answers().size());
+        List<String> availableAnswers = localization(FPlayer.UNKNOWN).answers();
+        int answer = availableAnswers.isEmpty() ? 0 : randomUtil.nextInt(0, availableAnswers.size());
         String message = commandModuleController.getArgument(this, commandContext, 0);
 
         messageDispatcher.dispatch(EventMetadata.builder()

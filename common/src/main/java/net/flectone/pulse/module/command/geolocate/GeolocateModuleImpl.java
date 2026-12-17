@@ -35,8 +35,8 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -160,18 +160,23 @@ public class GeolocateModuleImpl implements GeolocateModule {
         if (StringUtils.isEmpty(template)) return null;
 
         Map<String, String> fields = config().fields();
-        String url = Strings.CS.replace(template, "<ip>", ip);
+        String url = Strings.CS.replace(template, "<ip>", URLEncoder.encode(ip, StandardCharsets.UTF_8));
 
+        HttpURLConnection connection = null;
         try {
-            HttpURLConnection connection = webUtil.createConnection(url);
+            connection = webUtil.createConnection(url);
 
             try (Scanner scanner = new Scanner(connection.getInputStream(), StandardCharsets.UTF_8).useDelimiter("\\A")) {
+                if (!scanner.hasNext()) return null;
+
                 JsonNode root = objectMapper.readTree(scanner.next());
+                if (root == null) return null;
+
                 JsonNode statusNode = getNode(root, fields.get("status"));
 
                 boolean success = statusNode == null
                         || statusNode.asBoolean(false)
-                        || "success".equalsIgnoreCase(statusNode.asString());
+                        || "success".equalsIgnoreCase(statusNode.asString(""));
 
                 return new IpResponse(
                         success ? "success" : "fail",
@@ -186,8 +191,12 @@ public class GeolocateModuleImpl implements GeolocateModule {
                         getText(root, fields.get("query"))
                 );
             }
-        } catch (IOException _) {
+        } catch (Exception _) {
             return null;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 
@@ -204,7 +213,7 @@ public class GeolocateModuleImpl implements GeolocateModule {
 
     private @NonNull String getText(@NonNull JsonNode root, @Nullable String path) {
         JsonNode node = getNode(root, path);
-        return node == null ? StringUtils.EMPTY : StringUtils.defaultString(node.asString());
+        return node == null ? StringUtils.EMPTY : StringUtils.defaultString(node.asString(StringUtils.EMPTY));
     }
 
     private boolean getBoolean(@NonNull JsonNode root, @Nullable String path) {

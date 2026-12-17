@@ -125,6 +125,7 @@ public class WhitelistModuleImpl implements WhitelistModule {
     @Override
     public void onDisable() {
         tickerStarted.set(false);
+        commandModuleController.clearPrompts(this);
     }
 
     @Override
@@ -165,7 +166,9 @@ public class WhitelistModuleImpl implements WhitelistModule {
                 .findAny()
                 .orElse(null);
 
-        boolean isPlayerCommand = commandContext.command().rootComponent().name().endsWith("player");
+        String subCommandPlayer = config().subCommandPlayer();
+        boolean isPlayerCommand = !StringUtils.isEmpty(subCommandPlayer)
+                && commandContext.command().rootComponent().name().endsWith(subCommandPlayer);
 
         if (action == null
                 || (action == Action.ON || action == Action.OFF || action == Action.IMPORT) && isPlayerCommand
@@ -372,13 +375,19 @@ public class WhitelistModuleImpl implements WhitelistModule {
         try {
             String json = Files.readString(whitelistFile.toPath());
             if (platformServerAdapter.getPlatformType() == PlatformType.HYTALE) {
-                gson.fromJson(json, HytaleWhitelist.class).list()
-                        .forEach(uuid -> actionAdd(fPlayer, timeReasonPair, uuid, null));
+                HytaleWhitelist whitelist = gson.fromJson(json, HytaleWhitelist.class);
+                if (whitelist != null && whitelist.list() != null) {
+                    whitelist.list().forEach(uuid -> actionAdd(fPlayer, timeReasonPair, uuid, null));
+                }
             } else {
-                Arrays.stream(gson.fromJson(json, MinecraftWhitelistEntry[].class))
-                        .forEach(entry -> actionAdd(fPlayer, timeReasonPair, entry.uuid().toString(), entry.name()));
+                MinecraftWhitelistEntry[] entries = gson.fromJson(json, MinecraftWhitelistEntry[].class);
+                if (entries != null) {
+                    Arrays.stream(entries)
+                            .filter(entry -> entry != null && entry.uuid() != null)
+                            .forEach(entry -> actionAdd(fPlayer, timeReasonPair, entry.uuid().toString(), entry.name()));
+                }
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             fLogger.warning(e);
         }
     }

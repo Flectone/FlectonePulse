@@ -190,7 +190,7 @@ public class WhoisModuleImpl implements WhoisModule {
             );
         }
 
-        String nextPageCommand = "/" + commandModuleController.getCommandName(this);
+        String nextPageCommand = "/" + commandModuleController.getCommandName(this) + " " + playerNameOrIp;
         stringBuilder.append(StringUtils.replaceEach(
                 localization.footer(),
                 new String[]{"<command>", "<prev_page>", "<next_page>", "<current_page>", "<last_page>"},
