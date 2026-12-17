@@ -263,7 +263,7 @@ public class SpongePlayerAdapter implements PlatformPlayerAdapter {
         if (player == null) return null;
 
         return new Statistics(
-                Math.round(player.getHealth() * 10.0),
+                Math.round(player.getHealth() * 10.0) / 10.0,
                 player.getArmorValue(),
                 player.experienceLevel,
                 player.getFoodData().getFoodLevel(),
@@ -350,10 +350,15 @@ public class SpongePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public void updateInventory(@NonNull UUID uuid) {
-        ServerPlayer player = getPlayer(uuid);
-        if (player == null) return;
+        MinecraftServer minecraftServer = spongeFlectonePulse.getMinecraftServer();
+        if (minecraftServer == null) return;
 
-        player.inventoryMenu.broadcastChanges();
+        minecraftServer.execute(() -> {
+            ServerPlayer player = getPlayer(uuid);
+            if (player == null) return;
+
+            player.inventoryMenu.broadcastChanges();
+        });
     }
 
     @Override

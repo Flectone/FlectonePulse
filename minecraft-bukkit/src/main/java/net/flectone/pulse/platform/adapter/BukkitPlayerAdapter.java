@@ -29,7 +29,9 @@ import net.flectone.pulse.platform.provider.BukkitPassengersProvider;
 import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
 import net.flectone.pulse.resolver.ReflectionResolver;
+import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.serializer.ComponentSerializer;
+import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.NearbyService;
 import net.flectone.pulse.util.LazyInstance;
 import net.kyori.adventure.text.Component;
@@ -39,6 +41,7 @@ import org.bukkit.command.*;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffectType;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -62,6 +65,8 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     private final LazyInstance<MinecraftFooterModule> footerModule;
     private final LazyInstance<ModuleController> moduleController;
     private final LazyInstance<NearbyService> nearbyService;
+    private final LazyInstance<TaskScheduler> taskScheduler;
+    private final LazyInstance<FPlayerService> fPlayerService;
 
     private MethodHandle handleMethod;
     private MethodHandle gameProfileMethod;
@@ -71,7 +76,8 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     private boolean gameProfileMethodsInitialized;
 
     private void initGameProfileMethods(Player player) {
-        gameProfileMethodsInitialized = true;
+        if (gameProfileMethodsInitialized) return;
+
         try {
             handleMethod = reflectionResolver.unreflectMethod(player.getClass().getMethod("getHandle"));
             if (handleMethod == null) return;
@@ -97,6 +103,8 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
             }
         } catch (Throwable _) {
             // nothing
+        } finally {
+            gameProfileMethodsInitialized = true;
         }
     }
 
@@ -255,7 +263,10 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         PotionType potion = PotionTypes.getByName(potionType.toLowerCase());
         if (potion == null) return false;
 
-        return player.hasPotionEffect(SpigotConversionUtil.toBukkitPotionEffectType(potion));
+        PotionEffectType effectType = SpigotConversionUtil.toBukkitPotionEffectType(potion);
+        if (effectType == null) return false;
+
+        return player.hasPotionEffect(effectType);
     }
 
     @Override
@@ -381,11 +392,14 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         Player secondPlayer = Bukkit.getPlayer(second);
         if (secondPlayer == null) return -1.0;
 
-        World world = firstPlayer.getLocation().getWorld();
+        Location firstLocation = firstPlayer.getLocation();
+        World world = firstLocation.getWorld();
         if (world == null) return -1.0;
-        if (!world.equals(secondPlayer.getLocation().getWorld())) return -1.0;
 
-        return firstPlayer.getLocation().distance(secondPlayer.getLocation());
+        Location secondLocation = secondPlayer.getLocation();
+        if (!world.equals(secondLocation.getWorld())) return -1.0;
+
+        return firstLocation.distance(secondLocation);
     }
 
     @Override
@@ -417,10 +431,26 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public void updateInventory(@NonNull UUID uuid) {
-        Player player = Bukkit.getPlayer(uuid);
-        if (player == null) return;
+        if (Bukkit.isPrimaryThread() && !reflectionResolver.isFolia()) {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null) return;
 
-        player.updateInventory();
+            player.updateInventory();
+            return;
+        }
+
+        Runnable action = () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null) return;
+
+            player.updateInventory();
+        };
+
+        if (reflectionResolver.isFolia()) {
+            taskScheduler.get().runRegion(fPlayerService.get().getFPlayer(uuid), action::run);
+        } else {
+            taskScheduler.get().runSync(action::run);
+        }
     }
 
     @Override
@@ -447,7 +477,13 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     public @Nullable PlayTime getPlayedTime(FPlayer fPlayer) {
         OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(fPlayer.uuid());
 
-        return new PlayTime(-1, fPlayer.id(), offlinePlayer.getFirstPlayed(), offlinePlayer.getLastPlayed(), offlinePlayer.getStatistic(Statistic.PLAY_ONE_MINUTE) * 50L, 1);
+        long playedMillis = 0L;
+        try {
+            playedMillis = offlinePlayer.getStatistic(Statistic.PLAY_ONE_MINUTE) * 50L;
+        } catch (NoSuchMethodError | NoSuchFieldError | IllegalArgumentException _) {
+        }
+
+        return new PlayTime(-1, fPlayer.id(), offlinePlayer.getFirstPlayed(), offlinePlayer.getLastPlayed(), playedMillis, 1);
     }
 
     @Override
