@@ -133,31 +133,36 @@ public class TelegramSender {
                                 .module(telegramModule.name())
                                 .sender(telegramClient.sender())
                                 .receiver(fResolver)
-                                .message(StringUtils.replaceEach(
-                                        StringUtils.defaultString(telegramModule.localization(fResolver).messageChannel().get(telegramModule.name().name())),
-                                        new String[]{"<name>", "<user_name>", "<first_name>", "<last_name>", "<chat>", "<role>"},
-                                        new String[]{userName, userName, firstName, lastName, chat, role}
-                                ))
-                                .tagResolvers(messagePipeline.messageTag(telegramClient.sender(), fResolver, message), messagePipeline.resolver("reply", (_, _) -> {
-                                    if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
+                                .message(StringUtils.defaultString(telegramModule.localization(fResolver).messageChannel().get(telegramModule.name().name())))
+                                .tagResolvers(
+                                        messagePipeline.resolver("name", Tag.inserting(Component.text(userName))),
+                                        messagePipeline.resolver("user_name", Tag.inserting(Component.text(userName))),
+                                        messagePipeline.resolver("first_name", Tag.inserting(Component.text(firstName))),
+                                        messagePipeline.resolver("last_name", Tag.inserting(Component.text(lastName))),
+                                        messagePipeline.resolver("chat", Tag.inserting(Component.text(chat))),
+                                        messagePipeline.resolver("role", Tag.inserting(Component.text(role))),
+                                        messagePipeline.messageTag(telegramClient.sender(), fResolver, message),
+                                        messagePipeline.resolver("reply", (_, _) -> {
+                                            if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
 
-                                    return Tag.inserting(messagePipeline.build(MessageContext.builder()
-                                            .module(telegramModule.name())
-                                            .message(telegramModule.localization(fResolver).formatReply())
-                                            .tagResolvers(
-                                                    messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
-                                                    messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
-                                                            .module(telegramModule.name())
-                                                            .sender(telegramClient.sender())
-                                                            .receiver(fResolver)
-                                                            .message(reply.getRight())
-                                                            .flag(MessageFlag.PLAYER_MESSAGE, true)
-                                                            .build()
-                                                    )))
-                                            )
-                                            .build()
-                                    ));
-                                }))
+                                            return Tag.inserting(messagePipeline.build(MessageContext.builder()
+                                                    .module(telegramModule.name())
+                                                    .message(telegramModule.localization(fResolver).formatReply())
+                                                    .tagResolvers(
+                                                            messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
+                                                            messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
+                                                                    .module(telegramModule.name())
+                                                                    .sender(telegramClient.sender())
+                                                                    .receiver(fResolver)
+                                                                    .message(reply.getRight())
+                                                                    .flag(MessageFlag.PLAYER_MESSAGE, true)
+                                                                    .build()
+                                                            )))
+                                                    )
+                                                    .build()
+                                            ));
+                                        })
+                                )
                                 .build()
                         )
                         .string(message)

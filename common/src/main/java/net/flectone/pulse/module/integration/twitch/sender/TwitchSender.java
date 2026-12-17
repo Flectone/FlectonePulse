@@ -51,31 +51,32 @@ public class TwitchSender {
                                 .module(twitchModule.name())
                                 .sender(twitchClient.sender())
                                 .receiver(fResolver)
-                                .message(StringUtils.replaceEach(
-                                        StringUtils.defaultString(twitchModule.localization(fResolver).messageChannel().get(twitchModule.name().name())),
-                                        new String[]{"<name>", "<channel>"},
-                                        new String[]{nickname, channel}
-                                ))
-                                .tagResolvers(messagePipeline.messageTag(twitchClient.sender(), fResolver, message), messagePipeline.resolver("reply", (_, _) -> {
-                                    if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
+                                .message(StringUtils.defaultString(twitchModule.localization(fResolver).messageChannel().get(twitchModule.name().name())))
+                                .tagResolvers(
+                                        messagePipeline.resolver("name", Tag.inserting(Component.text(nickname))),
+                                        messagePipeline.resolver("channel", Tag.inserting(Component.text(channel))),
+                                        messagePipeline.messageTag(twitchClient.sender(), fResolver, message),
+                                        messagePipeline.resolver("reply", (_, _) -> {
+                                            if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
 
-                                    return Tag.inserting(messagePipeline.build(MessageContext.builder()
-                                            .module(twitchModule.name())
-                                            .message(twitchModule.localization(fResolver).formatReply())
-                                            .tagResolvers(
-                                                    messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
-                                                    messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
-                                                            .module(twitchModule.name())
-                                                            .sender(twitchClient.sender())
-                                                            .receiver(fResolver)
-                                                            .message(reply.getRight())
-                                                            .flag(MessageFlag.PLAYER_MESSAGE, true)
-                                                            .build()
-                                                    )))
-                                            )
-                                            .build()
-                                    ));
-                                }))
+                                            return Tag.inserting(messagePipeline.build(MessageContext.builder()
+                                                    .module(twitchModule.name())
+                                                    .message(twitchModule.localization(fResolver).formatReply())
+                                                    .tagResolvers(
+                                                            messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
+                                                            messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
+                                                                    .module(twitchModule.name())
+                                                                    .sender(twitchClient.sender())
+                                                                    .receiver(fResolver)
+                                                                    .message(reply.getRight())
+                                                                    .flag(MessageFlag.PLAYER_MESSAGE, true)
+                                                                    .build()
+                                                            )))
+                                                    )
+                                                    .build()
+                                            ));
+                                        })
+                                )
                                 .build()
                         )
                         .string(message)

@@ -205,31 +205,36 @@ public class DiscordSender {
                                     .module(discordModule.name())
                                     .sender(discordClient.sender())
                                     .receiver(fResolver)
-                                    .message(channelEmbed == null ? "" : StringUtils.replaceEach(
-                                            channelEmbed.content(),
-                                            new String[]{"<name>", "<global_name>", "<nickname>", "<display_name>", "<user_name>", "<role>"},
-                                            new String[]{globalName, globalName, nickname, displayName, userName, role}
-                                    ))
-                                    .tagResolvers(messagePipeline.messageTag(discordClient.sender(), fResolver, message), messagePipeline.resolver("reply", (_, _) -> {
-                                        if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
+                                    .message(channelEmbed == null ? "" : StringUtils.defaultString(channelEmbed.content()))
+                                    .tagResolvers(
+                                            messagePipeline.resolver("name", Tag.inserting(Component.text(globalName))),
+                                            messagePipeline.resolver("global_name", Tag.inserting(Component.text(globalName))),
+                                            messagePipeline.resolver("nickname", Tag.inserting(Component.text(nickname))),
+                                            messagePipeline.resolver("display_name", Tag.inserting(Component.text(displayName))),
+                                            messagePipeline.resolver("user_name", Tag.inserting(Component.text(userName))),
+                                            messagePipeline.resolver("role", Tag.inserting(Component.text(role))),
+                                            messagePipeline.messageTag(discordClient.sender(), fResolver, message),
+                                            messagePipeline.resolver("reply", (_, _) -> {
+                                                if (reply == null) return MessagePipeline.ReplacementTag.emptyTag();
 
-                                        return Tag.inserting(messagePipeline.build(MessageContext.builder()
-                                                .module(discordModule.name())
-                                                .message(discordModule.localization(fResolver).formatReply())
-                                                .tagResolvers(
-                                                        messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
-                                                        messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
-                                                                .module(discordModule.name())
-                                                                .sender(discordClient.sender())
-                                                                .receiver(fResolver)
-                                                                .message(reply.getRight())
-                                                                .flag(MessageFlag.PLAYER_MESSAGE, true)
-                                                                .build()
-                                                        )))
-                                                )
-                                                .build()
-                                        ));
-                                    }))
+                                                return Tag.inserting(messagePipeline.build(MessageContext.builder()
+                                                        .module(discordModule.name())
+                                                        .message(discordModule.localization(fResolver).formatReply())
+                                                        .tagResolvers(
+                                                                messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
+                                                                messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()
+                                                                        .module(discordModule.name())
+                                                                        .sender(discordClient.sender())
+                                                                        .receiver(fResolver)
+                                                                        .message(reply.getRight())
+                                                                        .flag(MessageFlag.PLAYER_MESSAGE, true)
+                                                                        .build()
+                                                                )))
+                                                        )
+                                                        .build()
+                                                ));
+                                            })
+                                    )
                                     .build()
                             )
                             .string(message)
