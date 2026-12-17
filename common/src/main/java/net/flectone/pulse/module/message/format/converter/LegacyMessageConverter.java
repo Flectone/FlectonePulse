@@ -3,6 +3,7 @@ package net.flectone.pulse.module.message.format.converter;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import net.flectone.minimessage.converter.LegacyColorConverter;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.model.entity.FPlayer;
@@ -39,7 +40,6 @@ public class LegacyMessageConverter {
 
     private static final boolean[] FORMATTER_FLAG_VALUES = new boolean[13];
 
-    private final LegacyColorConverter legacyColorConverter;
     private final MessagePipeline messagePipeline;
 
     public boolean needsParsing(@Nullable Component component) {
@@ -84,7 +84,7 @@ public class LegacyMessageConverter {
                             .module(ModuleName.MESSAGE_FORMAT_UNIFORM)
                             .sender(receiver)
                             .receiver(receiver)
-                            .message(legacyColorConverter.convert(content))
+                            .message(messagePipeline.convertLegacy(content))
                             .flags(FORMATTER_FLAGS, FORMATTER_FLAG_VALUES)
                             .build()
                     ))
@@ -129,24 +129,7 @@ public class LegacyMessageConverter {
     }
 
     private boolean needsParsing(String text) {
-        return text.indexOf('<') >= 0 || text.indexOf('%') >= 0 || containsLegacyCodes(text);
-    }
-
-    private boolean containsLegacyCodes(String text) {
-        for (int index = 0; index + 1 < text.length(); index++) {
-            char symbol = text.charAt(index);
-            if (symbol != '&' && symbol != '§') continue;
-
-            char next = Character.toLowerCase(text.charAt(index + 1));
-            if (next == '&' || next == '#' || next == '@' || next == 'x' || next == 'r'
-                    || (next >= '0' && next <= '9')
-                    || (next >= 'a' && next <= 'f')
-                    || (next >= 'k' && next <= 'o')) {
-                return true;
-            }
-        }
-
-        return false;
+        return text.indexOf('<') >= 0 || text.indexOf('%') >= 0 || LegacyColorConverter.containsLegacyCodes(text);
     }
 
 }

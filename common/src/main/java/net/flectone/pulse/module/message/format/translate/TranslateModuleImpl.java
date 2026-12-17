@@ -78,10 +78,7 @@ public class TranslateModuleImpl implements TranslateModule {
 
     @Override
     public MessageContext addTag(MessageContext messageContext) {
-        StringMessageContext stringContext = messageContext instanceof StringMessageContext current
-                ? current
-                : messageContext.base() instanceof StringMessageContext base ? base : null;
-        if (stringContext == null) return messageContext;
+        if (!(messageContext instanceof StringMessageContext stringContext)) return messageContext;
 
         FEntity sender = messageContext.sender();
         if (moduleController.isDisabledFor(this, sender)) return messageContext;

@@ -6,10 +6,11 @@ import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
-import net.flectone.pulse.util.tag.LazyTagResolver;
-import net.flectone.pulse.util.tag.TagPresence;
+import net.flectone.minimessage.tag.LazyTagResolver;
+import net.flectone.minimessage.tag.TagPresence;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.EnumMap;
@@ -103,7 +104,7 @@ record MessageContextImpl(
          * @param tagResolver the resolver, may be null
          * @return this builder
          */
-        public MessageContextImplBuilder tagResolver(@org.jspecify.annotations.Nullable TagResolver tagResolver) {
+        public MessageContextImplBuilder tagResolver(@Nullable TagResolver tagResolver) {
             if (tagResolver == null) return this;
 
             this.tagResolver = LazyTagResolver.append(this.tagResolver, tagResolver);

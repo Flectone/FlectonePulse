@@ -8,6 +8,7 @@ ext.libraries = [
                 "tools.jackson.dataformat:jackson-dataformat-yaml:$jackson_dataformat_version",
                 "org.apache.commons:commons-text:$apache_commons_text_version",
                 "net.flectone:libby-core:$libby_version",
+                "net.flectone:flectoneminimessage:$flectoneminimessage_version",
                 "org.incendo:cloud-core:$cloud_core_version"
         ],
 

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.inject.AbstractModule;
 import com.google.inject.Provides;
 import com.google.inject.Singleton;
@@ -12,6 +13,9 @@ import com.google.inject.name.Names;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
+import net.flectone.minimessage.CompiledTemplate;
+import net.flectone.minimessage.FlectoneMiniMessage;
+import net.flectone.minimessage.TemplateCache;
 import net.flectone.pulse.checker.*;
 import net.flectone.pulse.constant.CacheName;
 import net.flectone.pulse.converter.*;
@@ -300,6 +304,8 @@ import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.object.PlayerHeadObjectContents;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -646,6 +652,32 @@ public abstract class PlatformInjector extends AbstractModule {
     @Named("imagePixels")
     public Cache<String, List<String>> provideImagePixelsCache(CacheRegistryImpl cacheRegistry) {
         return cacheRegistry.getCache(CacheName.IMAGE_PIXELS);
+    }
+
+    @Provides
+    @Singleton
+    public FlectoneMiniMessage provideFlectoneMiniMessage(MiniMessage miniMessage) {
+        Cache<String, CompiledTemplate> cache = Caffeine.newBuilder().maximumSize(4096).build();
+        return FlectoneMiniMessage.builder()
+                .miniMessage(miniMessage)
+                .tags(TagResolver.empty())
+                .templateCache(new TemplateCache() {
+                    @Override
+                    public @Nullable CompiledTemplate getIfPresent(@NonNull String key) {
+                        return cache.getIfPresent(key);
+                    }
+
+                    @Override
+                    public void put(@NonNull String key, @NonNull CompiledTemplate value) {
+                        cache.put(key, value);
+                    }
+
+                    @Override
+                    public void invalidateAll() {
+                        cache.invalidateAll();
+                    }
+                })
+                .build();
     }
 
     @Provides

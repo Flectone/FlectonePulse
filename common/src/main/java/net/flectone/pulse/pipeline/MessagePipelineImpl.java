@@ -5,6 +5,9 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import lombok.RequiredArgsConstructor;
+import net.flectone.minimessage.FlectoneMiniMessage;
+import net.flectone.minimessage.RenderOptions;
+import net.flectone.minimessage.tag.CachingTagResolver;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.dispatcher.EventDispatcher;
@@ -15,14 +18,14 @@ import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.MessageFormattedEvent;
 import net.flectone.pulse.model.event.message.MessageFormattingEvent;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.flectone.pulse.pipeline.fast.FastMessageParser;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.serializer.ComponentSerializer;
 import net.flectone.pulse.util.LazyInstance;
-import net.flectone.pulse.util.tag.CachingTagResolver;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.minimessage.Context;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.TagPattern;
 import net.kyori.adventure.text.minimessage.tag.resolver.ArgumentQueue;
@@ -35,18 +38,61 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class MessagePipelineImpl implements MessagePipeline {
 
+    private static final Key CLICK_KEY = Key.key("flectonepulse", "command");
+    private static final Function<String, ClickEvent<?>> CUSTOM_CLICK_HANDLER = command -> ClickEvent.custom(
+            CLICK_KEY,
+            BinaryTagHolder.binaryTagHolder("{command:\"" + command.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}")
+    );
+    private static final Predicate<String> REMOVE_MISSING_TAGS = ReplacementTag::contains;
+
+    private static final RenderOptions DEFAULT_OPTIONS = createRenderOptions(false, false, false);
+    private static final RenderOptions REMOVE_DISABLED_OPTIONS = createRenderOptions(false, true, false);
+    private static final RenderOptions CUSTOM_CLICK_OPTIONS = createRenderOptions(true, false, false);
+    private static final RenderOptions CUSTOM_CLICK_REMOVE_DISABLED_OPTIONS = createRenderOptions(true, true, false);
+    private static final RenderOptions PRESERVE_OPEN_OPTIONS = createRenderOptions(false, false, true);
+    private static final RenderOptions PRESERVE_OPEN_REMOVE_DISABLED_OPTIONS = createRenderOptions(false, true, true);
+    private static final RenderOptions PRESERVE_OPEN_CUSTOM_CLICK_OPTIONS = createRenderOptions(true, false, true);
+    private static final RenderOptions PRESERVE_OPEN_CUSTOM_CLICK_REMOVE_DISABLED_OPTIONS = createRenderOptions(true, true, true);
+
     private final FLogger fLogger;
-    private final MiniMessage miniMessage;
     private final EventDispatcher eventDispatcher;
     private final ComponentSerializer componentSerializer;
-    private final FastMessageParser fastMessageParser;
+    private final FlectoneMiniMessage flectoneMiniMessage;
     private final LazyInstance<PlatformPlayerAdapter> platformPlayerAdapter;
     private final @Named("messageContext") Cache<MessageContext.CacheKey, Component> messageContextCache;
+    private final @Named("legacyColorMessage") Cache<String, String> legacyColorMessageCache;
+
+    private static RenderOptions createRenderOptions(boolean customClick, boolean removeDisabledTags, boolean preserveOpenColorTags) {
+        return RenderOptions.builder()
+                .ignoreStraySelfClosingTags(removeDisabledTags)
+                .preserveOpenColorTags(preserveOpenColorTags)
+                .runCommandClickHandler(customClick ? CUSTOM_CLICK_HANDLER : null)
+                .removeMissingTags(removeDisabledTags ? REMOVE_MISSING_TAGS : null)
+                .build();
+    }
+
+    private static RenderOptions resolveRenderOptions(boolean customClick, boolean removeDisabledTags, boolean preserveOpenColorTags) {
+        if (preserveOpenColorTags) {
+            if (customClick) {
+                return removeDisabledTags ? PRESERVE_OPEN_CUSTOM_CLICK_REMOVE_DISABLED_OPTIONS : PRESERVE_OPEN_CUSTOM_CLICK_OPTIONS;
+            }
+
+            return removeDisabledTags ? PRESERVE_OPEN_REMOVE_DISABLED_OPTIONS : PRESERVE_OPEN_OPTIONS;
+        }
+
+        if (customClick) {
+            return removeDisabledTags ? CUSTOM_CLICK_REMOVE_DISABLED_OPTIONS : CUSTOM_CLICK_OPTIONS;
+        }
+
+        return removeDisabledTags ? REMOVE_DISABLED_OPTIONS : DEFAULT_OPTIONS;
+    }
 
     @NonNull
     @Override
@@ -56,7 +102,7 @@ public class MessagePipelineImpl implements MessagePipeline {
         messageContext = messageContext.withMessage(messageContext.message() + " ");
 
         // build and serialize component
-        String serializedComponent = componentSerializer.toStandard(build(messageContext));
+        String serializedComponent = componentSerializer.toStandard(build(null, messageContext, true));
 
         // remove last space
         return Strings.CS.removeEnd(serializedComponent, " ");
@@ -114,28 +160,36 @@ public class MessagePipelineImpl implements MessagePipeline {
     @NonNull
     @Override
     public Component build(@Nullable EventMetadata eventMetadata, MessageContext messageContext) {
+        return build(eventMetadata, messageContext, false);
+    }
+
+    private @NonNull Component build(@Nullable EventMetadata eventMetadata, MessageContext messageContext, boolean preserveOpenColorTags) {
         // no need to build empty message
         if (StringUtils.isEmpty(messageContext.message())) return Component.empty();
 
         // if a message is created very often, it can be retrieved from the cache
         // because it is only 1 second and context of placeholders will be correct
-        MessageContext.CacheKey messageContextCacheKey = messageContext.createCacheKey();
-        Optional<Component> cachedComponent = getCachedComponent(eventMetadata, messageContext, messageContextCacheKey);
-        if (cachedComponent.isPresent()) return cachedComponent.get();
+        MessageContext.CacheKey messageContextCacheKey = preserveOpenColorTags ? null : messageContext.createCacheKey();
+        if (messageContextCacheKey != null) {
+            Optional<Component> cachedComponent = getCachedComponent(eventMetadata, messageContext, messageContextCacheKey);
+            if (cachedComponent.isPresent()) return cachedComponent.get();
+        }
 
-        MessageContext formattingContext = new FormattingContext(messageContext);
+        MessageContext formattingContext = FormattingContext.wrap(messageContext);
         MessageFormattingEvent messageFormattingEvent = eventDispatcher.dispatch(new MessageFormattingEvent(eventMetadata, formattingContext));
         if (messageFormattingEvent.cancelled()) return Component.empty();
 
         MessageContext formattedContext = messageFormattingEvent.context();
 
-        Component component = deserialize(formattedContext);
+        Component component = deserialize(formattedContext, preserveOpenColorTags);
 
-        if (formattedContext.isFlag(MessageFlag.USE_CACHE)) {
+        if (messageContextCacheKey != null && formattedContext.isFlag(MessageFlag.USE_CACHE)) {
             messageContextCache.put(messageContextCacheKey, component);
         }
 
-        MessageFormattedEvent messageFormattedEvent = eventDispatcher.dispatch(new MessageFormattedEvent(eventMetadata, formattedContext, component));
+        MessageFormattedEvent messageFormattedEvent = eventDispatcher.dispatch(
+                new MessageFormattedEvent(eventMetadata, FormattingContext.unwrap(formattedContext), component)
+        );
         if (messageFormattedEvent.cancelled()) return Component.empty();
 
         return messageFormattedEvent.component();
@@ -156,27 +210,25 @@ public class MessagePipelineImpl implements MessagePipeline {
         String message = messageContext.message();
         if (StringUtils.isEmpty(message)) return "";
 
-        return eventDispatcher.dispatch(new MessageFormattingEvent(messageContext)).context().message();
+        return eventDispatcher.dispatch(new MessageFormattingEvent(FormattingContext.wrap(messageContext))).context().message();
+    }
+
+    @Override
+    public @NonNull String convertLegacy(@Nullable String message) {
+        if (StringUtils.isEmpty(message)) return "";
+        if (message.indexOf('&') < 0 && message.indexOf('§') < 0 && message.indexOf('#') < 0) return message;
+
+        return legacyColorMessageCache.get(message, flectoneMiniMessage::convertLegacy);
     }
 
     @NonNull
-    private Component deserialize(MessageContext messageContext) {
-        if (messageContext.isFlag(MessageFlag.REMOVE_DISABLED_TAGS) && !messageContext.isFlag(MessageFlag.PLAYER_MESSAGE)) {
-            messageContext = messageContext.addTagResolver(ReplacementTag.emptyResolver(messageContext.tagResolver()));
-        }
-
-        // always need to replace legacy § with & to avoid MiniMessage problems
-        String message = messageContext.message();
-        if (message.indexOf('§') >= 0) {
-            message = message.replace('§', '&');
-        }
-
+    private Component deserialize(MessageContext messageContext, boolean preserveOpenColorTags) {
+        boolean removeDisabledTags = messageContext.isFlag(MessageFlag.REMOVE_DISABLED_TAGS) && !messageContext.isFlag(MessageFlag.PLAYER_MESSAGE);
         boolean customClick = platformPlayerAdapter.get().supportsCustomClick(messageContext.receiver().uuid());
-        Component fastComponent = fastMessageParser.deserialize(message, messageContext.tagResolver(), customClick);
-        if (fastComponent != null) return fastComponent;
+        RenderOptions options = resolveRenderOptions(customClick, removeDisabledTags, preserveOpenColorTags);
 
         try {
-            return miniMessage.deserialize(message, messageContext.tagResolver());
+            return flectoneMiniMessage.deserialize(messageContext.message(), messageContext.tagResolver(), options);
         } catch (Exception e) {
             fLogger.warning(e);
         }
@@ -239,7 +291,7 @@ public class MessagePipelineImpl implements MessagePipeline {
 
     @Override
     public @NonNull TagResolver resolver(@TagPattern @NonNull String name, @NonNull BiFunction<ArgumentQueue, Context, Tag> handler) {
-        return new CachingTagResolver(name, handler, fLogger);
+        return new CachingTagResolver(name, handler, fLogger::warning);
     }
 
     @Override
@@ -264,7 +316,7 @@ public class MessagePipelineImpl implements MessagePipeline {
 
     @Override
     public @NonNull TagResolver resolver(@NonNull Set<String> names, @NonNull BiFunction<ArgumentQueue, Context, Tag> handler) {
-        return new CachingTagResolver(names, handler, fLogger);
+        return new CachingTagResolver(names, handler, fLogger::warning);
     }
 
 }

@@ -98,6 +98,14 @@ public interface MessagePipeline {
     @NonNull String parse(MessageContext messageContext);
 
     /**
+     * Converts legacy and hex color codes in the given text into MiniMessage markup.
+     *
+     * @param message the raw text
+     * @return the converted text
+     */
+    @NonNull String convertLegacy(@Nullable String message);
+
+    /**
      * A resolver inserting an already rendered component.
      *
      * @param message the component
@@ -295,6 +303,16 @@ public interface MessagePipeline {
          */
         public static Tag emptyTag() {
             return EMPTY_TAG;
+        }
+
+        /**
+         * Checks whether the given lowercase tag name belongs to a known replacement tag.
+         *
+         * @param name the lowercase tag name
+         * @return {@code true} if the name matches one of the replacement tags
+         */
+        public static boolean contains(@NonNull String name) {
+            return TAG_NAMES.contains(name);
         }
 
         /**

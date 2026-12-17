@@ -4,7 +4,7 @@ import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
-import net.flectone.pulse.util.tag.LazyTagResolver;
+import net.flectone.minimessage.tag.LazyTagResolver;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -241,9 +241,14 @@ public interface MessageContext {
      * @return the copy, or this instance if the resolver was null
      */
     default MessageContext addTagResolver(@Nullable TagResolver tagResolver) {
-        if (tagResolver == null) return this;
+        if (tagResolver == null || tagResolver == TagResolver.empty()) return this;
 
-        return withTagResolver(LazyTagResolver.append(this.tagResolver(), tagResolver));
+        MessageContext base = base();
+        if (base == this) {
+            return withTagResolver(LazyTagResolver.append(this.tagResolver(), tagResolver));
+        }
+
+        return withBase(base.addTagResolver(tagResolver));
     }
 
     /**
@@ -255,7 +260,12 @@ public interface MessageContext {
     default MessageContext addTagResolvers(@NonNull TagResolver... resolvers) {
         if (resolvers == null || resolvers.length == 0) return this;
 
-        return withTagResolver(LazyTagResolver.appendAll(this.tagResolver(), resolvers));
+        MessageContext base = base();
+        if (base == this) {
+            return withTagResolver(LazyTagResolver.appendAll(this.tagResolver(), resolvers));
+        }
+
+        return withBase(base.addTagResolvers(resolvers));
     }
 
     /**

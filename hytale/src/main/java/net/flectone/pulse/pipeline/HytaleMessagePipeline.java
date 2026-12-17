@@ -4,18 +4,17 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
+import net.flectone.minimessage.FlectoneMiniMessage;
 import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.dispatcher.EventDispatcher;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.flectone.pulse.pipeline.fast.FastMessageParser;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.serializer.ComponentSerializer;
 import net.flectone.pulse.service.SocialService;
 import net.flectone.pulse.util.LazyInstance;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.jspecify.annotations.NonNull;
 
@@ -32,14 +31,14 @@ public class HytaleMessagePipeline extends MessagePipelineImpl {
 
     @Inject
     public HytaleMessagePipeline(FLogger fLogger,
-                                 MiniMessage miniMessage,
                                  EventDispatcher eventDispatcher,
                                  ComponentSerializer componentSerializer,
                                  LazyInstance<SocialService> socialService,
                                  @Named("messageContext") Cache<MessageContext.CacheKey, Component> messageContextCache,
-                                 FastMessageParser fastMessageParser,
+                                 @Named("legacyColorMessage") Cache<String, String> legacyColorMessageCache,
+                                 FlectoneMiniMessage flectoneMiniMessage,
                                  LazyInstance<PlatformPlayerAdapter> platformPlayerAdapter) {
-        super(fLogger, miniMessage, eventDispatcher, componentSerializer, fastMessageParser, platformPlayerAdapter, messageContextCache);
+        super(fLogger, eventDispatcher, componentSerializer, flectoneMiniMessage, platformPlayerAdapter, messageContextCache, legacyColorMessageCache);
 
         this.socialService = socialService;
     }

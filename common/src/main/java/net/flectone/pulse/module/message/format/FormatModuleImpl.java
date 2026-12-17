@@ -35,6 +35,7 @@ import net.flectone.pulse.module.message.format.replacement.ReplacementModule;
 import net.flectone.pulse.module.message.format.translate.TranslateModule;
 import net.flectone.pulse.module.message.format.uniform.UniformModule;
 import net.flectone.pulse.module.message.format.world.WorldModule;
+import net.flectone.minimessage.tag.StandardTagIndex;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.registry.ListenerRegistry;
@@ -54,8 +55,19 @@ import java.util.*;
 public class FormatModuleImpl implements FormatModule {
 
     private static final AdventureTag[] ADVENTURE_TAGS = AdventureTag.values();
+    private static final TagResolver BEDROCK_GRADIENT_TAG = TagResolver.resolver("gradient", (argumentQueue, _) -> {
+        Tag.Argument argument = argumentQueue.peek();
+        if (argument == null) return MessagePipeline.ReplacementTag.emptyTag();
+
+        TextColor textColor = TextColor.fromHexString(argument.value());
+        if (textColor == null) return MessagePipeline.ReplacementTag.emptyTag();
+
+        return Tag.styling(textColor);
+    });
 
     private final Map<AdventureTag, TagResolver> tagResolverMap = new EnumMap<>(AdventureTag.class);
+    private TagResolver javaStandardResolver = TagResolver.empty();
+    private TagResolver bedrockStandardResolver = TagResolver.empty();
 
     private final FileFacade fileFacade;
     private final ListenerRegistry listenerRegistry;
@@ -107,6 +119,8 @@ public class FormatModuleImpl implements FormatModule {
         putAdventureTag(AdventureTag.PRIDE, StandardTags.pride());
         putAdventureTag(AdventureTag.SHADOW_COLOR, StandardTags.shadowColor());
 
+        buildStandardBundles();
+
         listenerRegistry.register(PulseFormatListener.class);
 
         if (config().convertLegacyColor()) {
@@ -125,6 +139,8 @@ public class FormatModuleImpl implements FormatModule {
     @Override
     public void onDisable() {
         tagResolverMap.clear();
+        javaStandardResolver = TagResolver.empty();
+        bedrockStandardResolver = TagResolver.empty();
     }
 
     @Override
@@ -161,27 +177,55 @@ public class FormatModuleImpl implements FormatModule {
         }
 
         FPlayer fReceiver = messageContext.receiver();
+        boolean isBedrock = integrationModule.isBedrockPlayer(fReceiver);
+
+        if (!isUserMessage) {
+            return messageContext.addTagResolver(isBedrock ? bedrockStandardResolver : javaStandardResolver);
+        }
 
         TagResolver[] resolvers = new TagResolver[tagResolverMap.size()];
         int count = 0;
 
         for (AdventureTag adventureTag : ADVENTURE_TAGS) {
             TagResolver tagResolver = tagResolverMap.get(adventureTag);
-            if (tagResolver == null || !isCorrectTag(adventureTag, sender, isUserMessage)) continue;
+            if (tagResolver == null || !isCorrectTag(adventureTag, sender, true)) continue;
 
-            if (adventureTag == AdventureTag.GRADIENT
-                    && integrationModule.isBedrockPlayer(fReceiver)) {
-                resolvers[count++] = bedrockGradientTag();
+            if (adventureTag == AdventureTag.GRADIENT && isBedrock) {
+                resolvers[count++] = BEDROCK_GRADIENT_TAG;
             } else {
                 resolvers[count++] = tagResolver;
             }
         }
 
+        if (count == 0) return messageContext;
         if (count < resolvers.length) {
             resolvers = Arrays.copyOfRange(resolvers, 0, count);
         }
 
-        return messageContext.addTagResolvers(resolvers);
+        return messageContext.addTagResolver(StandardTagIndex.bundle(resolvers));
+    }
+
+    private void buildStandardBundles() {
+        TagResolver[] javaResolvers = new TagResolver[tagResolverMap.size()];
+        TagResolver[] bedrockResolvers = new TagResolver[tagResolverMap.size()];
+        int count = 0;
+
+        for (AdventureTag adventureTag : ADVENTURE_TAGS) {
+            TagResolver tagResolver = tagResolverMap.get(adventureTag);
+            if (tagResolver == null) continue;
+
+            javaResolvers[count] = tagResolver;
+            bedrockResolvers[count] = adventureTag == AdventureTag.GRADIENT ? BEDROCK_GRADIENT_TAG : tagResolver;
+            count++;
+        }
+
+        if (count < javaResolvers.length) {
+            javaResolvers = Arrays.copyOfRange(javaResolvers, 0, count);
+            bedrockResolvers = Arrays.copyOfRange(bedrockResolvers, 0, count);
+        }
+
+        javaStandardResolver = StandardTagIndex.bundle(javaResolvers);
+        bedrockStandardResolver = StandardTagIndex.bundle(bedrockResolvers);
     }
 
     @Override
@@ -190,18 +234,6 @@ public class FormatModuleImpl implements FormatModule {
         if (!tagResolverMap.containsKey(adventureTag)) return false;
 
         return !needPermission || permissionChecker.check(sender, permission().adventureTags().get(adventureTag));
-    }
-
-    private TagResolver bedrockGradientTag() {
-        return TagResolver.resolver("gradient", (argumentQueue, _) -> {
-            Tag.Argument argument = argumentQueue.peek();
-            if (argument == null) return MessagePipeline.ReplacementTag.emptyTag();
-
-            TextColor textColor = TextColor.fromHexString(argument.value());
-            if (textColor == null) return MessagePipeline.ReplacementTag.emptyTag();
-
-            return Tag.styling(textColor);
-        });
     }
 
     private void putAdventureTag(AdventureTag adventureTag, TagResolver tagResolver) {

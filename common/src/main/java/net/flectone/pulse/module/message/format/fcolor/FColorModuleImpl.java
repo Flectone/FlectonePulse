@@ -14,7 +14,6 @@ import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.model.value.FColor;
-import net.flectone.pulse.module.message.format.converter.LegacyColorConverter;
 import net.flectone.pulse.module.message.format.fcolor.listener.PulseFColorListener;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.controller.ModuleController;
@@ -22,7 +21,6 @@ import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.service.SocialService;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.apache.commons.lang3.RegExUtils;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
 
@@ -34,7 +32,6 @@ public class FColorModuleImpl implements FColorModule {
     private final FileFacade fileFacade;
     private final PermissionChecker permissionChecker;
     private final ListenerRegistry listenerRegistry;
-    private final LegacyColorConverter legacyColorConverter;
     private final ModuleController moduleController;
     private final MessagePipeline messagePipeline;
     private final SocialService socialService;
@@ -109,7 +106,7 @@ public class FColorModuleImpl implements FColorModule {
             }
 
             // convert legacy color to modern
-            color = legacyColorConverter.convert(StringUtils.defaultString(color));
+            color = messagePipeline.convertLegacy(color);
 
             return Tag.preProcessParsed(color);
         }));

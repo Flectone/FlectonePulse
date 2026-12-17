@@ -207,6 +207,7 @@ subprojects {
         relocate("com.zaxxer.hikari", "${relocated_pattern}.hikari")
         relocate("org.jdbi", "${relocated_pattern}.jdbi3")
         relocate("com.alessiodp.libby", "${relocated_pattern}.libby")
+        relocate("net.flectone.minimessage", "${relocated_pattern}.minimessage")
         relocate("spark.", "${relocated_pattern}.spark.")
         relocate("org.apache.commons", "${relocated_pattern}.apache")
         relocate("com.fasterxml.jackson", "${relocated_pattern}.jackson")

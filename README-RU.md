@@ -49,7 +49,7 @@ FlectonePulse стал темой **университетской диплом�
 |------------------------------------------------------------------------------------------|:-------------:|:-------------------------------------------:|
 | Полностью асинхронный – не нагружает главный поток                                       |       ✅       |                      ❌                      |
 | Поддержка с 1.8.8 до самой последней версии Minecraft                                    |       ✅       |            ⚠️ (часто ограничено)            |
-| Работает на Bukkit, Spigot, Paper, Purpur, Folia, Fabric и NeoForge                      |       ✅       |          ❌ (обычно одна платформа)          |
+| Работает на Bukkit, Spigot, Paper, Purpur, Folia, Fabric, NeoForge и Sponge              |       ✅       |          ❌ (обычно одна платформа)          |
 | Встроенная поддержка прокси (BungeeCord, Velocity)                                       |       ✅       |       ❌ (требуется отдельный плагин)        |
 | Межсерверная синхронизация сообщений (через прокси или Redis)                            |       ✅       |                      ❌                      |
 | [Поддержка Hytale](https://github.com/Flectone/FlectonePulse/tree/master/hytale)         |       ✅       |                      ❌                      |
@@ -223,7 +223,7 @@ FlectonePulse основан на этих проектах:
 - ⌨️ **[Cloud](https://github.com/Incendo/cloud)** – команды с автодополнением
 - ⏱️ **[Universal Scheduler](https://github.com/Anon8281/UniversalScheduler)** – кроссплатформенное планирование задач
 - 🔣 **[Symbol Chat](https://github.com/replaceitem/symbol-chat)** – палитра Unicode-символов
-- 🌐 **[MiniTranslator](https://github.com/imDaniX/MiniTranslator)** – конвертация старых кодов в MiniMessage
+- ⚡ **[FlectoneMiniMessage](https://github.com/TheFaser/FlectoneMiniMessage)** – быстрый движок MiniMessage и конвертация старых кодов цветов
 - 🌱 **[FlectoneChat](https://github.com/Flectone/FlectoneChat)** – предок FlectonePulse
 
 И спасибо сообществу! Каждая звезда на GitHub и отзыв на платформах показывают, что FlectonePulse действительно полезен ⭐

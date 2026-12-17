@@ -4,6 +4,7 @@ dependencies {
     implementation "com.fasterxml.jackson.core:jackson-annotations:$jackson_annotations_version"
     implementation "org.incendo:cloud-core:$cloud_core_version"
     implementation "net.flectone:libby-core:$libby_version"
+    implementation "net.flectone:flectoneminimessage:$flectoneminimessage_version"
 
     def adventureVersion = project.hasProperty("adventureVersion") ? project.property("adventureVersion") : "$adventure_api"
     implementation "net.kyori:adventure-api:${adventureVersion}"

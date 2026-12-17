@@ -49,7 +49,7 @@ FlectonePulse was the subject of a **university thesis** and received top marks 
 |--------------------------------------------------------------------------------|:-------------:|:-----------------------------:|
 | Fully async – no main thread impact                                            |       ✅       |               ❌               |
 | Supports 1.8.8 up to the latest Minecraft version                              |       ✅       |      ⚠️ (often limited)       |
-| Works on Bukkit, Spigot, Paper, Purpur, Folia, Fabric and NeoForge             |       ✅       |   ❌ (usually one platform)    |
+| Works on Bukkit, Spigot, Paper, Purpur, Folia, Fabric, NeoForge and Sponge     |       ✅       |   ❌ (usually one platform)    |
 | Built‑in proxy support (BungeeCord, Velocity)                                  |       ✅       | ❌ (requires separate plugin)  |
 | Cross‑server message synchronization (via proxy or Redis)                      |       ✅       |               ❌               |
 | [Hytale support](https://github.com/Flectone/FlectonePulse/tree/master/hytale) |       ✅       |               ❌               |
@@ -223,7 +223,7 @@ FlectonePulse is built on these projects:
 - ⌨️ **[Cloud](https://github.com/Incendo/cloud)** – commands with tab completion
 - ⏱️ **[Universal Scheduler](https://github.com/Anon8281/UniversalScheduler)** – cross-platform task scheduling
 - 🔣 **[Symbol Chat](https://github.com/replaceitem/symbol-chat)** – Unicode symbol picker
-- 🌐 **[MiniTranslator](https://github.com/imDaniX/MiniTranslator)** – legacy to MiniMessage conversion
+- ⚡ **[FlectoneMiniMessage](https://github.com/TheFaser/FlectoneMiniMessage)** – fast MiniMessage engine and legacy color conversion
 - 🌱 **[FlectoneChat](https://github.com/Flectone/FlectoneChat)** – the predecessor
 
 And thanks to the community! Every star on GitHub and review on platforms shows that FlectonePulse is genuinely useful ⭐

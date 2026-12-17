@@ -1,32 +1,62 @@
 package net.flectone.pulse.pipeline;
 
+import net.flectone.minimessage.tag.LazyTagResolver;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.flectone.pulse.util.tag.LazyTagResolver;
-import net.flectone.pulse.util.tag.TagPresence;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
- * Mutable context used only while the formatting listeners add their tags.
- *
+ * Mutable base context swapped into the innermost {@link MessageContext#base()} during formatting,
+ * keeping outer context subtypes (such as {@code StringMessageContext} or {@code VanishMessageContext})
+ * intact while collecting tag resolvers without intermediate copies.
  */
 final class FormattingContext implements MessageContext {
 
-    private final List<TagResolver> resolvers = new ArrayList<>(4);
+    private final List<TagResolver> resolvers = new ArrayList<>(24);
 
     private MessageContext base;
     private @Nullable TagResolver resolved;
 
-    private @Nullable String scannedMessage;
-    private @NonNull Set<String> presentTags = Set.of();
-
     FormattingContext(@NonNull MessageContext base) {
         this.base = base;
+    }
+
+    static MessageContext wrap(@NonNull MessageContext context) {
+        FormattingContext formattingBase = new FormattingContext(rootBase(context));
+        return replaceBase(context, formattingBase);
+    }
+
+    static MessageContext unwrap(@NonNull MessageContext context) {
+        if (rootBase(context) instanceof FormattingContext formattingBase) {
+            return replaceBase(context, formattingBase.snapshot());
+        }
+
+        return context;
+    }
+
+    private static MessageContext rootBase(@NonNull MessageContext context) {
+        MessageContext current = context;
+        while (!(current instanceof FormattingContext) && current.base() != current) {
+            current = current.base();
+        }
+
+        return current;
+    }
+
+    private static MessageContext replaceBase(@NonNull MessageContext context, @NonNull MessageContext newBase) {
+        if (context instanceof FormattingContext || context.base() == context) return newBase;
+
+        return context.withBase(replaceBase(context.base(), newBase));
+    }
+
+    MessageContext snapshot() {
+        if (resolvers.isEmpty()) return base;
+
+        return base.withTagResolver(tagResolver());
     }
 
     @Override
@@ -43,62 +73,63 @@ final class FormattingContext implements MessageContext {
 
     @Override
     public MessageContext withTagResolver(@NonNull TagResolver tagResolver) {
-        this.resolvers.add(tagResolver);
+        this.resolvers.clear();
+        this.base = base.withTagResolver(tagResolver);
         this.resolved = null;
         return this;
     }
 
     @Override
     public MessageContext addTagResolver(@Nullable TagResolver tagResolver) {
-        if (tagResolver == null) return this;
+        if (tagResolver == null || tagResolver == TagResolver.empty()) return this;
 
-        return withTagResolver(tagResolver);
+        this.resolvers.add(tagResolver);
+        this.resolved = null;
+        return this;
     }
 
     @Override
     public MessageContext addTagResolvers(TagResolver @NonNull ... tagResolvers) {
         if (tagResolvers == null || tagResolvers.length == 0) return this;
 
+        boolean added = false;
         for (TagResolver tagResolver : tagResolvers) {
-            if (tagResolver != null) {
+            if (tagResolver != null && tagResolver != TagResolver.empty()) {
                 this.resolvers.add(tagResolver);
+                added = true;
             }
         }
 
-        this.resolved = null;
-        return this;
-    }
-
-    @Override
-    public boolean hasTag(@NonNull String name) {
-        String message = base.message();
-        if (!message.equals(scannedMessage)) {
-            scannedMessage = message;
-            presentTags = TagPresence.scan(message);
+        if (added) {
+            this.resolved = null;
         }
 
-        return presentTags.contains(name);
+        return this;
     }
 
     @Override
     public @NonNull TagResolver tagResolver() {
         TagResolver tagResolver = this.resolved;
-        if (tagResolver == null) {
-            if (resolvers.isEmpty()) {
-                tagResolver = base.tagResolver();
-            } else {
-                TagResolver[] all = new TagResolver[resolvers.size() + 1];
-                all[0] = base.tagResolver();
-                for (int index = 0; index < resolvers.size(); index++) {
-                    all[index + 1] = resolvers.get(index);
-                }
+        if (tagResolver != null) return tagResolver;
 
-                tagResolver = LazyTagResolver.of(all);
+        TagResolver baseResolver = base.tagResolver();
+        if (resolvers.isEmpty()) {
+            tagResolver = baseResolver;
+        } else if (baseResolver == TagResolver.empty()) {
+            tagResolver = resolvers.size() == 1
+                    ? resolvers.getFirst()
+                    : LazyTagResolver.of(resolvers.toArray(new TagResolver[0]));
+        } else {
+            TagResolver[] all = new TagResolver[resolvers.size() + 1];
+            all[0] = baseResolver;
+            for (int index = 0; index < resolvers.size(); index++) {
+                all[index + 1] = resolvers.get(index);
             }
 
-            this.resolved = tagResolver;
+            tagResolver = LazyTagResolver.of(all);
         }
 
+        this.resolved = tagResolver;
         return tagResolver;
     }
 
