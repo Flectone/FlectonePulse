@@ -32,8 +32,8 @@ public class BukkitBlazeandCaveModule implements ModuleSimple {
     }
 
     @Override
-    public Integration.Advancedban config() {
-        return fileFacade.integration().advancedban();
+    public Integration.Blazeandcave config() {
+        return fileFacade.integration().blazeandcave();
     }
 
     @Override

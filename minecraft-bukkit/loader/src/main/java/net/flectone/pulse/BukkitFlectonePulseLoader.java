@@ -21,12 +21,16 @@ public class BukkitFlectonePulseLoader extends JavaPlugin implements Supplier<Ja
 
     @Override
     public void onEnable() {
-        this.loaderBootstrap.onEnable();
+        if (this.loaderBootstrap != null) {
+            this.loaderBootstrap.onEnable();
+        }
     }
 
     @Override
     public void onDisable() {
-        this.loaderBootstrap.onDisable();
+        if (this.loaderBootstrap != null) {
+            this.loaderBootstrap.onDisable();
+        }
     }
 
     @Override

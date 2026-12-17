@@ -68,25 +68,39 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     private final LazyInstance<TaskScheduler> taskScheduler;
     private final LazyInstance<FPlayerService> fPlayerService;
 
+    private MethodHandle profileMethod;
     private MethodHandle handleMethod;
     private MethodHandle gameProfileMethod;
     private MethodHandle propertiesMethod;
     private MethodHandle propertyValueMethod;
     private MethodHandle propertySignatureMethod;
-    private boolean gameProfileMethodsInitialized;
+    private volatile boolean gameProfileMethodsInitialized;
 
-    private void initGameProfileMethods(Player player) {
+    private synchronized void initGameProfileMethods(Player player) {
         if (gameProfileMethodsInitialized) return;
 
         try {
-            handleMethod = reflectionResolver.unreflectMethod(player.getClass().getMethod("getHandle"));
-            if (handleMethod == null) return;
+            Object gameProfile = null;
 
-            Object entityPlayer = handleMethod.invoke(player);
-            gameProfileMethod = reflectionResolver.unreflectMethod(entityPlayer.getClass().getMethod("getGameProfile"));
-            if (gameProfileMethod == null) return;
+            profileMethod = reflectionResolver.unreflectMethod(player.getClass(), "getProfile");
+            if (profileMethod != null) {
+                gameProfile = profileMethod.invoke(player);
+            }
 
-            Object gameProfile = gameProfileMethod.invoke(entityPlayer);
+            if (gameProfile == null) {
+                profileMethod = null;
+                handleMethod = reflectionResolver.unreflectMethod(player.getClass(), "getHandle");
+                if (handleMethod == null) return;
+
+                Object entityPlayer = handleMethod.invoke(player);
+                gameProfileMethod = reflectionResolver.unreflectMethod(entityPlayer.getClass(), "getGameProfile");
+                if (gameProfileMethod == null) return;
+
+                gameProfile = gameProfileMethod.invoke(entityPlayer);
+            }
+
+            if (gameProfile == null) return;
+
             propertiesMethod = reflectionResolver.unreflectMethod(gameProfile.getClass(), "properties");
             if (propertiesMethod == null) {
                 propertiesMethod = reflectionResolver.unreflectMethod(gameProfile.getClass(), "getProperties");
@@ -171,7 +185,7 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     @Override
     public @NonNull String getWorldEnvironment(@NonNull UUID uuid) {
         Player player = Bukkit.getPlayer(uuid);
-        return player != null ? player.getWorld().getEnvironment().toString().toLowerCase() : "";
+        return player != null ? player.getWorld().getEnvironment().toString().toLowerCase(Locale.ROOT) : "";
     }
 
     @Override
@@ -199,7 +213,15 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     @Override
     public @NonNull String getEntityTranslationKey(@Nullable Object platformPlayer) {
         if (platformPlayer instanceof Entity entity) {
-            return entity.getType().getTranslationKey();
+            if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_3)) {
+                try {
+                    return entity.getType().getTranslationKey();
+                } catch (NoSuchMethodError _) {
+                    // fallback to entity name
+                }
+            }
+
+            return "entity.minecraft." + entity.getType().name().toLowerCase(Locale.ROOT);
         }
 
         return "";
@@ -231,8 +253,18 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         }
 
         try {
-            Object entityPlayer = handleMethod.invoke(player);
-            GameProfile profile = (GameProfile) gameProfileMethod.invoke(entityPlayer);
+            GameProfile profile;
+            if (profileMethod != null) {
+                profile = (GameProfile) profileMethod.invoke(player);
+            } else if (handleMethod != null && gameProfileMethod != null) {
+                Object entityPlayer = handleMethod.invoke(player);
+                profile = (GameProfile) gameProfileMethod.invoke(entityPlayer);
+            } else {
+                return null;
+            }
+
+            if (profile == null || propertiesMethod == null) return null;
+
             PropertyMap properties = (PropertyMap) propertiesMethod.invoke(profile);
 
             Collection<Property> textures = properties.get("textures");
@@ -260,7 +292,7 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         Player player = Bukkit.getPlayer(uuid);
         if (player == null) return false;
 
-        PotionType potion = PotionTypes.getByName(potionType.toLowerCase());
+        PotionType potion = PotionTypes.getByName(potionType.toLowerCase(Locale.ROOT));
         if (potion == null) return false;
 
         PotionEffectType effectType = SpigotConversionUtil.toBukkitPotionEffectType(potion);
@@ -336,7 +368,13 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         Player player = Bukkit.getPlayer(fPlayer.uuid());
         if (player == null) return Component.empty();
 
-        header = player.getPlayerListHeader();
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_1_13_1)) return Component.empty();
+
+        try {
+            header = player.getPlayerListHeader();
+        } catch (NoSuchMethodError _) {
+            return Component.empty();
+        }
         if (header == null) return Component.empty();
 
         return componentSerializer.fromLegacy(header);
@@ -362,7 +400,13 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
         Player player = Bukkit.getPlayer(fPlayer.uuid());
         if (player == null) return Component.empty();
 
-        footer = player.getPlayerListFooter();
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_1_13_1)) return Component.empty();
+
+        try {
+            footer = player.getPlayerListFooter();
+        } catch (NoSuchMethodError _) {
+            return Component.empty();
+        }
         if (footer == null) return Component.empty();
 
         return componentSerializer.fromLegacy(footer);

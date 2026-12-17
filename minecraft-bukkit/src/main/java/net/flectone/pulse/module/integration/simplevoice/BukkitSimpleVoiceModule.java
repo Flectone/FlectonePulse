@@ -14,6 +14,8 @@ public class BukkitSimpleVoiceModule extends MinecraftSimpleVoiceModule {
     private final MinecraftSimpleVoiceIntegration simpleVoiceIntegration;
     private final FLogger fLogger;
 
+    private boolean registered;
+
     @Inject
     public BukkitSimpleVoiceModule(FileFacade fileFacade,
                                    Plugin plugin,
@@ -29,10 +31,14 @@ public class BukkitSimpleVoiceModule extends MinecraftSimpleVoiceModule {
     @Override
     public void onEnable() {
         try {
-            BukkitVoicechatService service = plugin.getServer().getServicesManager().load(BukkitVoicechatService.class);
-            if (service == null) return;
+            if (!registered) {
+                BukkitVoicechatService service = plugin.getServer().getServicesManager().load(BukkitVoicechatService.class);
+                if (service == null) return;
 
-            service.registerPlugin(simpleVoiceIntegration);
+                service.registerPlugin(simpleVoiceIntegration);
+                registered = true;
+            }
+
             super.onEnable();
         } catch (Exception e) {
             simpleVoiceIntegration.logHookFailed(e);

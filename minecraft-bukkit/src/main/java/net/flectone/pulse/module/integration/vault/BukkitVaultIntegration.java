@@ -16,6 +16,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Singleton
@@ -64,7 +66,10 @@ public class BukkitVaultIntegration implements FIntegration {
         OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(fPlayer.uuid());
         if (offlinePlayer.getName() == null) return false;
 
-        World world = Bukkit.getWorlds().getFirst();
+        List<World> worlds = Bukkit.getWorlds();
+        if (worlds.isEmpty()) return false;
+
+        World world = worlds.getFirst();
 
         return permission.playerHas(world.getName(), offlinePlayer, permissionName);
     }
@@ -90,7 +95,17 @@ public class BukkitVaultIntegration implements FIntegration {
     public Set<String> getGroups() {
         if (chat == null) return Set.of();
 
-        return Set.of(chat.getGroups());
+        String[] groups = chat.getGroups();
+        if (groups == null || groups.length == 0) return Set.of();
+
+        Set<String> result = new HashSet<>(groups.length);
+        for (String group : groups) {
+            if (group != null) {
+                result.add(group);
+            }
+        }
+
+        return Set.copyOf(result);
     }
 
 }

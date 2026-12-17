@@ -81,6 +81,7 @@ public class LegacyBukkitCommandRegistry extends CommandRegistryImpl<CommandSend
 
     @Override
     public void onDisable() {
+        if (this.manager == null) return;
         if (!fileFacade.config().internal().unregisterCommandOnReload()) return;
 
         manager.commands().stream()

@@ -241,7 +241,7 @@ public class BukkitPlaceholderAPIIntegration extends PlaceholderExpansion implem
                 return StringUtils.defaultString(value);
             }
 
-            return socialService.isSetting(fPlayer, params.toUpperCase()) ? PlaceholderAPIPlugin.booleanTrue() : PlaceholderAPIPlugin.booleanFalse();
+            return socialService.isSetting(fPlayer, conditionName.toUpperCase()) ? PlaceholderAPIPlugin.booleanTrue() : PlaceholderAPIPlugin.booleanFalse();
         }
 
         return switch (params) {
@@ -299,7 +299,7 @@ public class BukkitPlaceholderAPIIntegration extends PlaceholderExpansion implem
         } catch (NullPointerException _) {
             return message;
         } catch (Exception e) {
-            if (firstTry && e.getMessage().contains("any region") && reflectionResolver.isFolia()) {
+            if (firstTry && e.getMessage() != null && e.getMessage().contains("any region") && reflectionResolver.isFolia()) {
                 FPlayer regionFPlayer = platformPlayerAdapter.isOnline(fPlayer) ? fPlayer : fPlayerService.getRandomFPlayer();
 
                 CompletableFuture<String> completableFuture = new CompletableFuture<>();

@@ -3,6 +3,7 @@ package net.flectone.pulse.platform.registry;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import net.flectone.pulse.scheduler.TaskScheduler;
 import org.apache.commons.lang3.StringUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.permissions.Permission;
@@ -12,6 +13,8 @@ import org.jspecify.annotations.NonNull;
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class BukkitPermissionRegistry implements PermissionRegistry {
+
+    private final TaskScheduler taskScheduler;
 
     @Override
     public void register(String name, net.flectone.pulse.config.Permission.Type type) {
@@ -25,15 +28,23 @@ public class BukkitPermissionRegistry implements PermissionRegistry {
             case NOT_OP -> PermissionDefault.NOT_OP;
         };
 
-        Permission permission = Bukkit.getPluginManager().getPermission(name);
-        if (permission != null) {
-            if (permission.getDefault() == permissionDefault) return;
+        Runnable action = () -> {
+            Permission permission = Bukkit.getPluginManager().getPermission(name);
+            if (permission != null) {
+                if (permission.getDefault() == permissionDefault) return;
 
-            // does not always work correctly, requires a full restart
-            Bukkit.getPluginManager().removePermission(permission);
+                // does not always work correctly, requires a full restart
+                Bukkit.getPluginManager().removePermission(permission);
+            }
+
+            Bukkit.getPluginManager().addPermission(new Permission(name, permissionDefault));
+        };
+
+        if (Bukkit.isPrimaryThread()) {
+            action.run();
+        } else {
+            taskScheduler.runSync(action::run);
         }
-
-        Bukkit.getPluginManager().addPermission(new Permission(name, permissionDefault));
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.rexcantor64.triton.api.TritonAPI;
 import com.rexcantor64.triton.api.events.PlayerChangeLanguageSpigotEvent;
+import com.rexcantor64.triton.api.players.LanguagePlayer;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.constant.SettingText;
@@ -35,7 +36,10 @@ public class BukkitTritonIntegration implements Listener, FIntegration {
     public void onPlayerChangeLanguageSpigotEvent(PlayerChangeLanguageSpigotEvent event) {
         if (event.isCancelled()) return;
 
-        FPlayer fPlayer = fPlayerService.getFPlayer(event.getLanguagePlayer().getUUID());
+        LanguagePlayer languagePlayer = event.getLanguagePlayer();
+        if (languagePlayer == null || event.getNewLanguage() == null) return;
+
+        FPlayer fPlayer = fPlayerService.getFPlayer(languagePlayer.getUUID());
         String newLanguage = event.getNewLanguage().getLanguageId();
 
         SettingText setting = SettingText.LOCALE;
@@ -45,7 +49,8 @@ public class BukkitTritonIntegration implements Listener, FIntegration {
     }
 
     public @Nullable String getLocale(FPlayer fPlayer) {
-        return TritonAPI.getInstance().getPlayerManager().get(fPlayer.uuid()).getLanguageId();
+        LanguagePlayer languagePlayer = TritonAPI.getInstance().getPlayerManager().get(fPlayer.uuid());
+        return languagePlayer != null ? languagePlayer.getLanguageId() : null;
     }
 
 }

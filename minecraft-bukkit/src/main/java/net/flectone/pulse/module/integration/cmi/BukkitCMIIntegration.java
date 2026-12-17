@@ -54,14 +54,16 @@ public class BukkitCMIIntegration implements FIntegration {
 
         Long mutedUntil = user.getMutedUntil();
         boolean permanent = mutedUntil == null || mutedUntil <= 0 || mutedUntil == Long.MAX_VALUE;
+        long now = System.currentTimeMillis();
+        long expirationTime = permanent ? -1L : mutedUntil;
 
         return new ExternalModeration(
                 fEntity.name(),
                 fPlayerService.get().getConsole().name(),
                 user.getMutedReason(),
                 0,
-                Math.max(user.getMutedUntil() - System.currentTimeMillis(), System.currentTimeMillis()),
-                user.getMutedUntil(),
+                permanent ? now : Math.max(expirationTime - now, now),
+                expirationTime,
                 permanent
         );
     }

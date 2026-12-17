@@ -87,7 +87,11 @@ public class BukkitListenerRegistry extends MinecraftListenerRegistry {
                 }
             };
 
-            pluginManager.registerEvent(eventClass, abstractListener, eventPriority, executor, plugin, false);
+            EventPriority priority = eventHandler.priority() != EventPriority.NORMAL
+                    ? eventHandler.priority()
+                    : eventPriority;
+
+            pluginManager.registerEvent(eventClass, abstractListener, priority, executor, plugin, eventHandler.ignoreCancelled());
         }
     }
 
@@ -109,7 +113,7 @@ public class BukkitListenerRegistry extends MinecraftListenerRegistry {
             register(BukkitPlayerLoginListener.class, net.flectone.pulse.model.event.Event.Priority.LOWEST);
         }
 
-        register(BukkitPlayerConnectionListener.class, net.flectone.pulse.model.event.Event.Priority.LOWEST);
+        register(BukkitPlayerConnectionListener.class);
         register(BukkitPlayerConnectionValidListener.class, net.flectone.pulse.model.event.Event.Priority.MONITOR);
     }
 }

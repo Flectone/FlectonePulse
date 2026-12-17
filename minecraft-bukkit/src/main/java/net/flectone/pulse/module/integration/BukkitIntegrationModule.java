@@ -340,7 +340,7 @@ public class BukkitIntegrationModule extends MinecraftIntegrationModule {
     public boolean isDatapackEnabled(@NonNull String name) {
         if (!reflectionResolver.hasClass("org.bukkit.packs.DataPack")) return false;
 
-        return reflectionResolver.isPaper()
+        return reflectionResolver.isPaper() && reflectionResolver.hasMethod(Bukkit.class, "getDatapackManager")
                 ? paperDatapackChecker.get().isEnabled(name)
                 : bukkitDatapackChecker.get().isEnabled(name);
     }
