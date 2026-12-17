@@ -29,6 +29,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
@@ -105,6 +106,11 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
     private void privateSend(FPlayer fPlayer, ParsedComponent parsedComponent) {
         if (moduleController.isDisabledFor(this, fPlayer)) return;
 
+        if (parsedComponent.vanillaMessage().multiMessage()) {
+            FEntity target = getTarget(parsedComponent);
+            if (target != null && !fPlayer.equals(target)) return;
+        }
+
         Range range = parsedComponent.vanillaMessage().range();
         String vanillaMessageName = parsedComponent.vanillaMessage().name();
 
@@ -142,6 +148,15 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
                 })
                 .build()
         );
+    }
+
+    private @Nullable FEntity getTarget(ParsedComponent parsedComponent) {
+        Object target = parsedComponent.arguments().get(0);
+        return switch (target) {
+            case FEntity fEntity -> fEntity;
+            case Set<?> entities when !entities.isEmpty() && entities.iterator().next() instanceof FEntity fEntity -> fEntity;
+            default -> null;
+        };
     }
 
     @Override

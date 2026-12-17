@@ -48,11 +48,13 @@ public class HytaleTranslationService implements TranslationService {
         }
 
         @Override
-        public @Nullable MessageFormat translate(final @NonNull String key, final @NonNull Locale locale) {
-            String translated = tryTranslate(key, toI18nModuleFormat(locale));
-            if (translated == null) return null;
+        public boolean canTranslate(final @NonNull String key, final @NonNull Locale locale) {
+            return tryTranslate(key, toI18nModuleFormat(locale)) != null;
+        }
 
-            return new MessageFormat(translated, locale);
+        @Override
+        public @Nullable MessageFormat translate(final @NonNull String key, final @NonNull Locale locale) {
+            return null;
         }
 
         @Override
@@ -60,7 +62,9 @@ public class HytaleTranslationService implements TranslationService {
             String translated = tryTranslate(component.key(), toI18nModuleFormat(locale));
             if (translated == null) return null;
 
-            return Component.text(translated).mergeStyle(component);
+            return Component.text(translated)
+                    .mergeStyle(component)
+                    .children(component.children());
         }
 
         public String toI18nModuleFormat(Locale locale) {
@@ -74,8 +78,10 @@ public class HytaleTranslationService implements TranslationService {
             return language + "-" + country;
         }
 
-        public String tryTranslate(String key, String locale) {
+        public @Nullable String tryTranslate(String key, String locale) {
             I18nModule i18nModule = I18nModule.get();
+            if (i18nModule == null) return null;
+
             String translated = i18nModule.getMessage(locale, key);
             return translated != null ? translated : i18nModule.getMessage(I18nModule.DEFAULT_LANGUAGE, key);
         }

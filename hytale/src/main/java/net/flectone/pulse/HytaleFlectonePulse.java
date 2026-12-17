@@ -14,6 +14,7 @@ import net.flectone.pulse.exception.ReloadException;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.platform.adapter.HytaleLogAdapter;
+import net.flectone.pulse.platform.render.HytaleHudService;
 import net.flectone.pulse.model.entity.HytaleHeadText;
 import net.flectone.pulse.resolver.HytaleLibraryResolver;
 import net.flectone.pulse.resolver.LibraryResolver;
@@ -106,7 +107,9 @@ public class HytaleFlectonePulse implements FlectonePulse {
 
     @Override
     public void hook(HookType type, Object... args) {
-        // nothing
+        if (type == HookType.CLOSE_UIS && isReady()) {
+            injector.getInstance(HytaleHudService.class).clearAll();
+        }
     }
 
     public @NonNull HytaleFlectonePulseLoader getLoader() {

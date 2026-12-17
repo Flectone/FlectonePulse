@@ -67,6 +67,10 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @Nullable UUID getUUID(@NonNull Object platformPlayer) {
+        if (platformPlayer instanceof ConsoleSender) return null;
+        if (platformPlayer instanceof PlayerRef playerRef) {
+            return playerRef.getUuid();
+        }
         if (platformPlayer instanceof CommandSender commandSender) {
             return commandSender.getUuid();
         }
@@ -76,7 +80,7 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @Nullable Class<?> getPlayerClass() {
-        return Player.class;
+        return PlayerRef.class;
     }
 
     @Override
@@ -92,6 +96,9 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @NonNull String getName(@NonNull Object platformPlayer) {
+        if (platformPlayer instanceof PlayerRef playerRef) {
+            return playerRef.getUsername();
+        }
         if (platformPlayer instanceof CommandSender commandSender) {
             return commandSender.getUsername();
         }

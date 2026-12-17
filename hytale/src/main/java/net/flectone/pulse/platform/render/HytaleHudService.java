@@ -52,6 +52,39 @@ public class HytaleHudService {
         execute(fPlayer, hud -> hud.clearActionBar(actionBarId));
     }
 
+    public void clearAll() {
+        playerHuds.forEach((uuid, hud) -> {
+            playerHuds.remove(uuid, hud);
+
+            PlayerRef playerRef = hud.getPlayerRef();
+            if (playerRef == null || !playerRef.isValid()) return;
+
+            Ref<EntityStore> refStore = playerRef.getReference();
+            if (refStore == null) return;
+
+            World world = refStore.getStore().getExternalData().getWorld();
+            if (world == null) return;
+
+            Runnable removeTask = () -> {
+                if (!refStore.isValid()) return;
+
+                Store<EntityStore> store = refStore.getStore();
+                Player player = store.getComponent(refStore, Player.getComponentType());
+                if (player == null) return;
+
+                if (player.getHudManager().getCustomHud(HytaleHud.KEY) == hud) {
+                    player.getHudManager().removeCustomHud(playerRef, HytaleHud.KEY);
+                }
+            };
+
+            if (world.isInThread()) {
+                removeTask.run();
+            } else {
+                world.execute(removeTask);
+            }
+        });
+    }
+
     private void execute(FPlayer fPlayer, Consumer<HytaleHud> action) {
         if (!(platformPlayerAdapter.convertToPlatformPlayer(fPlayer) instanceof PlayerRef playerRef)) {
             playerHuds.remove(fPlayer.uuid());
