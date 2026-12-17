@@ -171,7 +171,7 @@ public class MuteModuleImpl implements MuteModule {
             }
         }
 
-        long databaseTime = time + System.currentTimeMillis();
+        long databaseTime = time != -1 ? time + System.currentTimeMillis() : -1;
         String reason = timeReasonPair.getRight();
 
         Moderation mute = moderationService.mute(fTarget, databaseTime, reason, fPlayer.id());

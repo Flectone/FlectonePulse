@@ -59,12 +59,14 @@ public class ModerationServiceImpl implements ModerationService {
 
     @Override
     public void invalidate(FPlayer fTarget, Moderation.Type type, int id, @Nullable String server) {
-        invalidate(fTarget.uuid(), type);
-
-        if (id == -1) {
-            moderationRepository.updateValid(fTarget.id(), type, server);
-        } else {
-            moderationRepository.updateValid(id, server);
+        try {
+            if (id == -1) {
+                moderationRepository.updateValid(fTarget.id(), type, server);
+            } else {
+                moderationRepository.updateValid(id, server);
+            }
+        } finally {
+            invalidate(fTarget.uuid(), type);
         }
     }
 
@@ -116,7 +118,9 @@ public class ModerationServiceImpl implements ModerationService {
 
     @Override
     public boolean hasValid(FPlayer fTarget, Moderation.Type type, int id) {
-        return id == -1 ? hasValid(fTarget, type) : getValid(type, id).isPresent();
+        return id == -1
+                ? hasValid(fTarget, type)
+                : getValid(type, id).filter(moderation -> moderation.player() == fTarget.id()).isPresent();
     }
 
     @Override
@@ -146,7 +150,8 @@ public class ModerationServiceImpl implements ModerationService {
 
     @Override
     public Optional<Moderation> getValid(Moderation.Type type, int id) {
-        return moderationRepository.getValid(getServer(type), id);
+        return moderationRepository.getValid(getServer(type), id)
+                .filter(moderation -> moderation.type() == type);
     }
 
     @Override
@@ -223,9 +228,13 @@ public class ModerationServiceImpl implements ModerationService {
     @Override
     public Long getFirstViolationTimestamp(UUID uuid, ModuleSimple moduleSimple) {
         List<Long> timestamps = playerViolations.get(new ViolationKey(uuid, moduleSimple.name()));
-        if (timestamps == null || timestamps.isEmpty()) return null;
+        if (timestamps == null) return null;
 
-        return timestamps.getLast();
+        long currentTimestamp = System.currentTimeMillis();
+        return timestamps.stream()
+                .filter(timestamp -> timestamp > currentTimestamp)
+                .findFirst()
+                .orElse(null);
     }
 
 
