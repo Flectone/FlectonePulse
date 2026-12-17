@@ -16,6 +16,7 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.module.command.tictactoe.listener.TictactoeProxyMessageListener;
+import net.flectone.pulse.module.command.tictactoe.listener.TictactoePulseListener;
 import net.flectone.pulse.module.command.tictactoe.model.TicTacToe;
 import net.flectone.pulse.module.command.tictactoe.model.TicTacToeMessageContext;
 import net.flectone.pulse.module.command.tictactoe.service.TictactoeService;
@@ -76,6 +77,8 @@ public class TictactoeModuleImpl implements TictactoeModule {
                 .permission(permission().name())
                 .handler(commandContext -> executeMove(commandContext.sender(), commandContext))
         );
+
+        listenerRegistry.register(TictactoePulseListener.class);
 
         if (proxyRegistry.hasEnabledProxy()) {
             listenerRegistry.register(TictactoeProxyMessageListener.class);
@@ -257,6 +260,10 @@ public class TictactoeModuleImpl implements TictactoeModule {
                 )
                 .build()
         );
+
+        if (ticTacToe.isEnded()) {
+            tictactoeService.remove(ticTacToe.getId());
+        }
     }
 
     @Override
@@ -300,6 +307,7 @@ public class TictactoeModuleImpl implements TictactoeModule {
         FPlayer fReceiver = fPlayerService.getFPlayer(ticTacToe.getNextPlayer());
         if (!fReceiver.isOnline() || !socialService.canSeeVanished(fReceiver, fPlayer)) {
             ticTacToe.setEnded(true);
+            tictactoeService.remove(ticTacToe.getId());
             messageDispatcher.dispatch(EventMetadata.builder()
                     .messageContext(fResolver -> MessageContext.builder()
                             .module(ModuleName.ERROR)
@@ -345,7 +353,13 @@ public class TictactoeModuleImpl implements TictactoeModule {
             dataOutputStream.writeUTF(move);
         }, metadataUUID);
 
-        if (isSent) return;
+        if (isSent) {
+            if (ticTacToe.isEnded()) {
+                tictactoeService.remove(ticTacToe.getId());
+            }
+
+            return;
+        }
 
         sendMoveMessage(fPlayer, finalFReceiver, ticTacToe, typeTitle, move, metadataUUID);
     }

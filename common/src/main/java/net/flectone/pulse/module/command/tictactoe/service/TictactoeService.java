@@ -36,6 +36,14 @@ public class TictactoeService {
         return ticTacToeMap.get(id);
     }
 
+    public void remove(int id) {
+        ticTacToeMap.remove(id);
+    }
+
+    public void removeByPlayer(int playerId) {
+        ticTacToeMap.values().removeIf(ticTacToe -> ticTacToe.getFirstPlayer() == playerId || ticTacToe.getSecondPlayer() == playerId);
+    }
+
     public TicTacToe fromString(String string) {
         String[] values = string.split(",");
         if (values.length < 5) return null;

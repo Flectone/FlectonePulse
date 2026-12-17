@@ -16,6 +16,7 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.module.command.rockpaperscissors.listener.RockpaperscissorsProxyMessageListener;
+import net.flectone.pulse.module.command.rockpaperscissors.listener.RockpaperscissorsPulseListener;
 import net.flectone.pulse.module.command.rockpaperscissors.model.RockPaperScissors;
 import net.flectone.pulse.module.command.rockpaperscissors.model.RockPaperScissorsMessageContext;
 import net.flectone.pulse.pipeline.MessagePipeline;
@@ -72,6 +73,8 @@ public class RockpaperscissorsModuleImpl implements RockpaperscissorsModule {
                 .optional(promptMove, commandParserProvider.nativeSingleMessageParser())
                 .optional(promptUUID, UUIDParser.uuidParser())
         );
+
+        listenerRegistry.register(RockpaperscissorsPulseListener.class);
 
         if (proxyRegistry.hasEnabledProxy()) {
             listenerRegistry.register(RockpaperscissorsProxyMessageListener.class);
@@ -239,6 +242,8 @@ public class RockpaperscissorsModuleImpl implements RockpaperscissorsModule {
                 return;
             }
 
+            if (!rockPaperScissors.getReceiver().equals(fPlayer.uuid())) return;
+
             boolean isSent = proxySender.send(fPlayer, name(), dataOutputStream -> {
                 dataOutputStream.writeUTF(GamePhase.END.name());
                 dataOutputStream.writeUTF(rockPaperScissors.getId().toString());
@@ -251,6 +256,8 @@ public class RockpaperscissorsModuleImpl implements RockpaperscissorsModule {
 
             return;
         }
+
+        if (!rockPaperScissors.getSender().equals(fPlayer.uuid())) return;
 
         messageDispatcher.dispatch(EventMetadata.builder()
                 .messageContext(fResolver -> MessageContext.builder()
@@ -279,14 +286,13 @@ public class RockpaperscissorsModuleImpl implements RockpaperscissorsModule {
     public void end(UUID id, FPlayer fPlayer, String move, UUID metadataUUID) {
         if (moduleController.isDisabledFor(this, fPlayer)) return;
 
-        RockPaperScissors rockPaperScissors = gameMap.get(id);
+        RockPaperScissors rockPaperScissors = gameMap.remove(id);
         if (rockPaperScissors == null) return;
 
         FPlayer fReceiver = fPlayerService.getFPlayer(rockPaperScissors.getSender());
 
-        gameMap.remove(id);
-
         String senderMove = rockPaperScissors.getSenderMove();
+        if (senderMove == null) return;
 
         boolean isDraw = senderMove.equalsIgnoreCase(move);
 
@@ -324,7 +330,10 @@ public class RockpaperscissorsModuleImpl implements RockpaperscissorsModule {
             return;
         }
 
-        FEntity winFPlayer = config().strategies().get(move).contains(senderMove) ? fPlayer : fReceiver;
+        List<String> strategy = config().strategies().get(move);
+        if (strategy == null) return;
+
+        FEntity winFPlayer = strategy.contains(senderMove) ? fPlayer : fReceiver;
 
         messageDispatcher.dispatch(EventMetadata.builder()
                 .uuid(metadataUUID)
