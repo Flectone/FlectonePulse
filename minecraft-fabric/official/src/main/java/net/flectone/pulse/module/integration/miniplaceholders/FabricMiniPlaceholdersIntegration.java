@@ -147,7 +147,7 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
 
             // fix colors problems for custom RP
             // https://github.com/BertTowne/InlineHeads
-            matcher.appendReplacement(result, miniMessage.serialize(parsedMessage).replaceAll("</#[0-9a-fA-F]+>", ""));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(miniMessage.serialize(parsedMessage).replaceAll("</#[0-9a-fA-F]+>", "")));
         }
 
         matcher.appendTail(result);

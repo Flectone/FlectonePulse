@@ -44,6 +44,7 @@ public class ICUModuleImpl implements ICUModule {
     @Override
     public void onDisable() {
         icuIntegration.get().unhook();
+        messageCache.invalidateAll();
     }
 
     @Override

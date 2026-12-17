@@ -21,21 +21,36 @@ public class YandexIntegration implements FIntegration {
     private final FileFacade fileFacade;
     @Getter private final FLogger fLogger;
 
-    private ServiceFactory factory;
+    private volatile ServiceFactory factory;
 
     public String translate(String source, String target, String text) {
-        TranslationServiceGrpc.TranslationServiceBlockingStub translationService = factory.create(TranslationServiceGrpc.TranslationServiceBlockingStub.class, TranslationServiceGrpc::newBlockingStub);
+        ServiceFactory currentFactory = factory;
+        if (currentFactory == null) return text;
 
-        TranslationServiceOuterClass.TranslateResponse response = translationService.translate(TranslationServiceOuterClass.TranslateRequest.newBuilder()
-                .setSourceLanguageCode(source)
-                .setTargetLanguageCode(target)
-                .setFormat(TranslationServiceOuterClass.TranslateRequest.Format.PLAIN_TEXT)
-                .addTexts(text)
-                .setFolderId(fileFacade.integration().yandex().folderId())
-                .build()
-        );
+        try {
+            TranslationServiceGrpc.TranslationServiceBlockingStub translationService = currentFactory.create(
+                    TranslationServiceGrpc.TranslationServiceBlockingStub.class,
+                    TranslationServiceGrpc::newBlockingStub
+            );
 
-        return response.getTranslations(0).getText();
+            TranslationServiceOuterClass.TranslateRequest.Builder requestBuilder = TranslationServiceOuterClass.TranslateRequest.newBuilder()
+                    .setTargetLanguageCode(target)
+                    .setFormat(TranslationServiceOuterClass.TranslateRequest.Format.PLAIN_TEXT)
+                    .addTexts(text)
+                    .setFolderId(fileFacade.integration().yandex().folderId());
+
+            if (source != null && !"auto".equalsIgnoreCase(source)) {
+                requestBuilder.setSourceLanguageCode(source);
+            }
+
+            TranslationServiceOuterClass.TranslateResponse response = translationService.translate(requestBuilder.build());
+            if (response.getTranslationsCount() == 0) return text;
+
+            return response.getTranslations(0).getText();
+        } catch (Exception e) {
+            fLogger.warning(e);
+            return text;
+        }
     }
 
     @Override
@@ -55,6 +70,12 @@ public class YandexIntegration implements FIntegration {
         } catch (Exception e) {
             fLogger.warning(e);
         }
+    }
+
+    @Override
+    public void unhook() {
+        factory = null;
+        logUnhook();
     }
 
 }

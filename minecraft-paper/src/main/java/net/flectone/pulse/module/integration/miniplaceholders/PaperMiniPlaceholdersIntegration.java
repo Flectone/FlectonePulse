@@ -155,7 +155,7 @@ public class PaperMiniPlaceholdersIntegration implements FIntegration, PulseList
 
             // fix colors problems for custom RP
             // https://github.com/BertTowne/InlineHeads
-            matcher.appendReplacement(result, miniMessage.serialize(parsedMessage).replaceAll("</#[0-9a-fA-F]+>", ""));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(miniMessage.serialize(parsedMessage).replaceAll("</#[0-9a-fA-F]+>", "")));
         }
 
         matcher.appendTail(result);
@@ -185,7 +185,7 @@ public class PaperMiniPlaceholdersIntegration implements FIntegration, PulseList
                     FPlayer fPlayer = fPlayerService.getFPlayer(player);
 
                     Optional<FPlayer> fTarget = toponlineModule.get().getPlayerByPosition(queue.pop().value());
-                    if (fTarget.isEmpty()) return MessagePipeline.ReplacementTag.emptyTag();
+                    if (fTarget.isEmpty()) return Tag.selfClosingInserting(Component.empty());
 
                     String json = messagePipeline.buildJson(MessageContext.builder()
                             .module(ModuleName.INTEGRATION_MINIPLACEHOLDERS)
@@ -293,8 +293,8 @@ public class PaperMiniPlaceholdersIntegration implements FIntegration, PulseList
     }
 
     private Tag fColorPlaceholder(FPlayer fPlayer, String argument, FColor.Type... types) {
-        if (argument == null) return MessagePipeline.ReplacementTag.emptyTag();
-        if (!StringUtils.isNumeric(argument)) return MessagePipeline.ReplacementTag.emptyTag();
+        if (argument == null) return Tag.selfClosingInserting(Component.empty());
+        if (!StringUtils.isNumeric(argument)) return Tag.selfClosingInserting(Component.empty());
 
         Map<Integer, String> colorsMap = new HashMap<>(fileFacade.message().format().fcolor().defaultColors());
         for (FColor.Type type : types) {

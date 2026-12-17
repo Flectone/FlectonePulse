@@ -19,7 +19,6 @@ import java.util.Locale;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class ICUIntegration implements FIntegration {
 
-    private final Bidi bidi = new Bidi();
     private final Locale localeThai = new Locale("th");
     private final Locale localeKhmer = new Locale("km");
     private final Locale localeLao = new Locale("lo");
@@ -57,6 +56,7 @@ public class ICUIntegration implements FIntegration {
     }
 
     private String applyBidi(String text) {
+        Bidi bidi = new Bidi();
         bidi.setPara(text, Bidi.LEVEL_DEFAULT_LTR, null);
         return bidi.writeReordered(Bidi.DO_MIRRORING);
     }

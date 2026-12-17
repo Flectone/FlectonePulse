@@ -2,7 +2,6 @@ package net.flectone.pulse.module.integration.deepl;
 
 import com.deepl.api.DeepLClient;
 import com.deepl.api.DeepLClientOptions;
-import com.deepl.api.DeepLException;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.Getter;
@@ -18,12 +17,19 @@ public class DeeplIntegration implements FIntegration {
     private final FileFacade fileFacade;
     @Getter private final FLogger fLogger;
 
-    private DeepLClient client;
+    private volatile DeepLClient client;
 
     public String translate(String source, String target, String text) {
+        DeepLClient currentClient = client;
+        if (currentClient == null) return text;
+
         try {
-            return client.translateText(text, source.equals("auto") ? null : source, target).getText();
-        } catch (InterruptedException | DeepLException e) {
+            return currentClient.translateText(text, "auto".equalsIgnoreCase(source) ? null : source, target).getText();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            fLogger.warning(e);
+            return text;
+        } catch (Exception e) {
             fLogger.warning(e);
             return text;
         }
@@ -43,6 +49,12 @@ public class DeeplIntegration implements FIntegration {
         } catch (Exception e) {
             logHookFailed(e);
         }
+    }
+
+    @Override
+    public void unhook() {
+        client = null;
+        logUnhook();
     }
 
 }
