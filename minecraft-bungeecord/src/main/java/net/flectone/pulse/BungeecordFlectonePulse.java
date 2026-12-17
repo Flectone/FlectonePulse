@@ -22,10 +22,9 @@ import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.event.EventHandler;
 import net.md_5.bungee.event.EventPriority;
 
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -34,7 +33,7 @@ public final class BungeecordFlectonePulse implements LoaderBootstrap, Listener 
     private static final String UNKNOWN_SERVER_NAME = "Unknown";
     private static final String CHANNEL = Proxy.CHANNEL;
 
-    private final Set<UUID> pendingConnections = Collections.synchronizedSet(new HashSet<>());
+    private final Set<UUID> pendingConnections = ConcurrentHashMap.newKeySet();
 
     private final Supplier<BungeecordFlectonePulseLoader> loader;
     private final BungeecordLoginStateListener bungeeDisconnectListener = new BungeecordLoginStateListener();

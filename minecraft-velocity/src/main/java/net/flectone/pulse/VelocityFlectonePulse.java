@@ -22,10 +22,9 @@ import net.flectone.pulse.platform.proxy.Proxy;
 import net.flectone.pulse.platform.sender.ProxySender;
 import org.slf4j.Logger;
 
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 public class VelocityFlectonePulse implements LoaderBootstrap {
@@ -33,7 +32,7 @@ public class VelocityFlectonePulse implements LoaderBootstrap {
     private static final String UNKNOWN_SERVER_NAME = "Unknown";
     private static final MinecraftChannelIdentifier IDENTIFIER = MinecraftChannelIdentifier.from(Proxy.CHANNEL);
 
-    private final Set<UUID> pendingConnections = Collections.synchronizedSet(new HashSet<>());
+    private final Set<UUID> pendingConnections = ConcurrentHashMap.newKeySet();
 
     private final Supplier<VelocityFlectonePulseLoader> loader;
     private final ProxyServer proxyServer;

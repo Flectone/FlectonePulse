@@ -74,9 +74,9 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
     private MethodHandle propertiesMethod;
     private MethodHandle propertyValueMethod;
     private MethodHandle propertySignatureMethod;
-    private volatile boolean gameProfileMethodsInitialized;
+    private boolean gameProfileMethodsInitialized;
 
-    private synchronized void initGameProfileMethods(Player player) {
+    private void initGameProfileMethods(Player player) {
         if (gameProfileMethodsInitialized) return;
 
         try {
