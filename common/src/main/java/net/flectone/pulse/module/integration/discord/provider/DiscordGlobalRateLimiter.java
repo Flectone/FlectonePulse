@@ -13,7 +13,7 @@ public final class DiscordGlobalRateLimiter implements GlobalRateLimiter {
 
     private final RateLimitOperator<Integer> operator;
     private final Scheduler scheduler;
-    private volatile long limitedUntil;
+    private volatile long limitedUntil = System.nanoTime();
 
     public DiscordGlobalRateLimiter(Scheduler scheduler) {
         this.scheduler = scheduler;
@@ -36,8 +36,8 @@ public final class DiscordGlobalRateLimiter implements GlobalRateLimiter {
                 .transform(operator)
                 .then(getRemaining())
                 .filter(delay -> delay.toNanos() > 0L)
-                .flatMapMany(delay -> Mono.delay(delay, scheduler).flatMapMany(_ -> Flux.from(stage)))
-                .switchIfEmpty(stage);
+                .flatMap(delay -> Mono.delay(delay, scheduler))
+                .thenMany(stage);
     }
 
 }

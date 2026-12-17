@@ -25,6 +25,8 @@ public class MinecraftPacketScoreboardListener implements PacketListener {
     
     @Override
     public void onPacketSend(PacketSendEvent event) {
+        if (event.getUser() == null || event.getUser().getUUID() == null) return;
+
         if (event.getPacketType() == PacketType.Play.Server.TEAMS) {
             WrapperPlayServerTeams wrapper = new WrapperPlayServerTeams(event);
 
@@ -32,7 +34,8 @@ public class MinecraftPacketScoreboardListener implements PacketListener {
             if (owners.isEmpty()) return;
 
             UUID receiver = event.getUser().getUUID();
-            owners.forEach(owner -> scoreboardModule.forgetTeam(receiver, owner));
+            String incomingTeamName = wrapper.getTeamName();
+            owners.forEach(owner -> scoreboardModule.forgetTeam(receiver, owner, incomingTeamName));
             return;
         }
 

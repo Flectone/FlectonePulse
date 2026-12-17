@@ -170,11 +170,13 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         packetSender.send(receiver, new WrapperPlayServerTeams(team.name(), teamMode, team.info(), List.of(team.owner())), true);
     }
 
-    public void forgetTeam(@NonNull UUID receiver, @NonNull String owner) {
+    public void forgetTeam(@NonNull UUID receiver, @NonNull String owner, @Nullable String incomingTeamName) {
         playerReceiverTeamMap.values().forEach(teamMap -> {
             Team team = teamMap.get(receiver);
-            if (team != null && team.owner().equals(owner)) {
-                teamMap.remove(receiver);
+            if (team != null && team.owner().equals(owner) && teamMap.remove(receiver, team)) {
+                if (!team.name().equals(incomingTeamName)) {
+                    send(receiver, team, WrapperPlayServerTeams.TeamMode.REMOVE);
+                }
             }
         });
     }

@@ -18,6 +18,7 @@ import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
+import net.flectone.pulse.model.event.message.context.ComponentMessageContext;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.model.value.Range;
 import net.flectone.pulse.module.command.nickname.listener.NicknameProxyMessageListener;
@@ -278,17 +279,21 @@ public class NicknameModuleImpl implements NicknameModule {
                     .build()
             );
 
-            return Tag.inserting(messagePipeline.build(MessageContext.builder()
-                    .module(this.name())
-                    .sender(messageContext.sender())
-                    .receiver(messageContext.receiver())
-                    .message(displayTemplate)
-                    .tagResolver(messagePipeline.resolver("value", (_, _) -> Tag.inserting(nicknameComponent)))
-                    .flags(messageContext.flags())
-                    .flags(
-                            new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.NICKNAME_MODULE, MessageFlag.ICU_MODULE},
-                            new boolean[]{false, false, true}
+            return Tag.inserting(messagePipeline.build(ComponentMessageContext.builder()
+                    .base(MessageContext.builder()
+                            .module(this.name())
+                            .sender(messageContext.sender())
+                            .receiver(messageContext.receiver())
+                            .message(displayTemplate)
+                            .tagResolver(messagePipeline.resolver("value", (_, _) -> Tag.inserting(nicknameComponent)))
+                            .flags(messageContext.flags())
+                            .flags(
+                                    new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.NICKNAME_MODULE, MessageFlag.ICU_MODULE},
+                                    new boolean[]{false, false, true}
+                            )
+                            .build()
                     )
+                    .component(nicknameComponent)
                     .build()
             ));
         }));
