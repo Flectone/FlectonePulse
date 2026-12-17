@@ -400,7 +400,7 @@ public class MinecraftUniformPacketListener implements PacketListener {
 
         WrapperPlayServerOpenWindow wrapper = new WrapperPlayServerOpenWindow(event);
         Component content = wrapper.getTitle();
-        Component converted = uniformModule.formatComponent(content, receiver);
+        Component converted = uniformModule.formatComponent(content, receiver, false);
         if (converted == content) return;
 
         wrapper.setTitle(converted);

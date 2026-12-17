@@ -15,7 +15,11 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerOp
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import net.flectone.pulse.constant.ModuleName;
+import net.flectone.pulse.constant.PlatformType;
 import net.flectone.pulse.module.command.spy.SpyModule;
+import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
+import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import org.apache.commons.lang3.StringUtils;
 
@@ -34,6 +38,8 @@ public class MinecraftPacketSpyListener implements PacketListener {
 
     private final SpyModule spyModule;
     private final MinecraftPacketProvider packetProvider;
+    private final ModuleController moduleController;
+    private final PlatformServerAdapter platformServerAdapter;
 
     @Override
     public void onUserDisconnect(UserDisconnectEvent event) {
@@ -57,8 +63,7 @@ public class MinecraftPacketSpyListener implements PacketListener {
             int anvilType = packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_3) ? 8 : 7;
             if (windowType != anvilType && windowType != 0) return;
 
-            if (windowType == anvilType
-                    || (wrapperPlayServerOpenWindow.getLegacyType() != null && wrapperPlayServerOpenWindow.getLegacyType().toLowerCase(Locale.ROOT).contains("anvil"))) {
+            if (windowType == anvilType || (wrapperPlayServerOpenWindow.getLegacyType() != null && wrapperPlayServerOpenWindow.getLegacyType().toLowerCase(Locale.ROOT).contains("anvil"))) {
                 anvilPlayers.put(uuid, "");
             }
             return;
@@ -89,7 +94,7 @@ public class MinecraftPacketSpyListener implements PacketListener {
                 String message = wrapperPlayClientChatMessage.getMessage();
                 if (message.startsWith("/")) {
                     spyModule.checkCommand(player, message);
-                } else {
+                } else if (!moduleController.isEnable(ModuleName.MESSAGE_CHAT) && platformServerAdapter.getPlatformType() != PlatformType.BUKKIT) {
                     spyModule.checkChat(player, message, List.of());
                 }
             }

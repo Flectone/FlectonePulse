@@ -107,6 +107,7 @@ public abstract class MinecraftIntegrationModule extends IntegrationModuleImpl {
         return switch (platformServerAdapter.getPlatformType()) {
             case FABRIC -> platformServerAdapter.hasProject("geyser-fabric");
             case NEOFORGE -> platformServerAdapter.hasProject("geyser_neoforge");
+            case SPONGE -> platformServerAdapter.hasProject("geyser") || platformServerAdapter.hasProject("geyser-sponge");
             default -> platformServerAdapter.hasProject("Geyser-Spigot");
         };
     }

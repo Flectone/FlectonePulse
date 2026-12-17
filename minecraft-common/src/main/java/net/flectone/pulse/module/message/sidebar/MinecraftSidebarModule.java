@@ -104,8 +104,6 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
     public void create(FPlayer fPlayer) {
         remove(fPlayer);
 
-        playerSidebars.add(fPlayer.uuid());
-
         send(fPlayer, WrapperPlayServerScoreboardObjective.ObjectiveMode.CREATE);
     }
 
@@ -123,6 +121,10 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
 
             String[] lines = format.split("<br>");
             if (lines.length == 0) return;
+
+            if (objectiveMode == WrapperPlayServerScoreboardObjective.ObjectiveMode.CREATE) {
+                playerSidebars.add(fPlayer.uuid());
+            }
 
             String objectiveName = getObjectiveName(fPlayer);
             Component title = messagePipeline.build(MessageContext.builder()

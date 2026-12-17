@@ -43,8 +43,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     private static final int ATTRIBUTE_BASE_VALUE = 64;
 
     private final Map<UUID, Map<UUID, Team>> playerReceiverTeamMap = new ConcurrentHashMap<>();
-
-    private volatile long lastRefreshTick = 0L;
+    private final Map<UUID, Long> lastRefreshTicks = new ConcurrentHashMap<>();
 
     private final ListenerRegistry listenerRegistry;
     private final TaskScheduler taskScheduler;
@@ -112,6 +111,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         }
 
         playerReceiverTeamMap.clear();
+        lastRefreshTicks.clear();
     }
 
     @Override
@@ -119,7 +119,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         taskScheduler.runAsync(() -> {
             if (moduleController.isDisabledFor(this, fPlayer)) return;
 
-            Map<Integer, Team> groupCache = isFullRefresh() ? null : new HashMap<>();
+            Map<Integer, Team> groupCache = isFullRefresh(fPlayer.uuid()) ? null : new HashMap<>();
 
             fPlayerService.getPlatformFPlayers().forEach(fReceiver -> {
                 createOrUpdate(fPlayer, fReceiver, groupCache);
@@ -134,6 +134,8 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     @Override
     public void remove(@NonNull FPlayer fPlayer) {
         taskScheduler.runAsync(() -> {
+            lastRefreshTicks.remove(fPlayer.uuid());
+
             Map<UUID, Team> receivers = playerReceiverTeamMap.remove(fPlayer.uuid());
             if (receivers != null && !receivers.isEmpty()) {
                 receivers.forEach((receiver, team) ->
@@ -248,14 +250,15 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         return team;
     }
 
-    private boolean isFullRefresh() {
+    private boolean isFullRefresh(@NonNull UUID uuid) {
         long refreshTicks = config().refresh();
         if (refreshTicks <= 0) return false;
 
         long currentTick = taskScheduler.getCurrentTick();
+        long lastRefreshTick = lastRefreshTicks.getOrDefault(uuid, 0L);
         if (currentTick - lastRefreshTick < refreshTicks) return false;
 
-        lastRefreshTick = currentTick;
+        lastRefreshTicks.put(uuid, currentTick);
 
         return true;
     }

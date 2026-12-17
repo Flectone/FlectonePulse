@@ -24,6 +24,9 @@ import net.flectone.pulse.module.message.format.uniform.listener.MinecraftUnifor
 import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.serializer.ComponentSerializer;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.TranslatableComponent;
+import net.kyori.adventure.text.TranslationArgument;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -58,11 +61,17 @@ public class MinecraftUniformModule extends UniformModuleImpl {
     }
 
     public @Nullable Component formatComponent(@Nullable Component component, FPlayer receiver) {
+        return formatComponent(component, receiver, true);
+    }
+
+    public @Nullable Component formatComponent(@Nullable Component component, FPlayer receiver, boolean allowJson) {
         if (isFormatted(component)) return component;
 
-        Component jsonComponent = parseJsonComponent(component);
-        if (jsonComponent != null) {
-            component = jsonComponent;
+        if (allowJson) {
+            Component jsonComponent = parseJsonComponent(component);
+            if (jsonComponent != null) {
+                component = jsonComponent;
+            }
         }
 
         return componentFormatter.convert(component, receiver);
@@ -73,15 +82,17 @@ public class MinecraftUniformModule extends UniformModuleImpl {
         if (content == null) return false;
 
         ChatType type = chatMessage.getType();
+        boolean playerChat = false;
         if (isActionBar(type)) {
             if (!config().types().actionBar()) return false;
         } else if (isPlayerChat(type)) {
             if (!config().types().playerChat()) return false;
+            playerChat = true;
         } else if (!config().types().systemChat()) {
             return false;
         }
 
-        Component converted = formatComponent(content, receiver);
+        Component converted = formatComponent(content, receiver, !playerChat);
         if (converted == null || converted == content) return false;
 
         switch (chatMessage) {
@@ -193,16 +204,50 @@ public class MinecraftUniformModule extends UniformModuleImpl {
     }
 
     private @Nullable Component parseJsonComponent(@Nullable Component component) {
-        if (component == null) return null;
-
-        String legacy = componentSerializer.toLegacy(component).trim();
-        if (!legacy.startsWith("{") && !legacy.startsWith("[")) return null;
-
-        try {
-            return componentSerializer.fromJson(legacy);
-        } catch (Exception ignored) {
+        if (!(component instanceof TextComponent textComponent)) return null;
+        if (!textComponent.children().isEmpty()) return null;
+        if (textComponent.clickEvent() != null || textComponent.hoverEvent() != null || textComponent.insertion() != null) {
             return null;
         }
+
+        String content = textComponent.content().trim();
+        if (!content.startsWith("{") || !content.endsWith("}")) return null;
+
+        try {
+            Component parsed = componentSerializer.fromJson(content);
+            return parsed == null ? null : stripInteractiveEvents(parsed);
+        } catch (Exception _) {
+            return null;
+        }
+    }
+
+    private Component stripInteractiveEvents(Component component) {
+        Component stripped = component.clickEvent(null)
+                .hoverEvent(null)
+                .insertion(null);
+
+        if (stripped instanceof TranslatableComponent translatableComponent && !translatableComponent.arguments().isEmpty()) {
+            List<TranslationArgument> arguments = new ArrayList<>(translatableComponent.arguments().size());
+            for (TranslationArgument argument : translatableComponent.arguments()) {
+                if (argument.value() instanceof Component argumentComponent) {
+                    arguments.add(TranslationArgument.component(stripInteractiveEvents(argumentComponent)));
+                } else {
+                    arguments.add(argument);
+                }
+            }
+
+            stripped = translatableComponent.arguments(arguments);
+        }
+
+        List<Component> children = stripped.children();
+        if (!children.isEmpty()) {
+            List<Component> strippedChildren = children.stream()
+                    .map(this::stripInteractiveEvents)
+                    .toList();
+            stripped = stripped.children(strippedChildren);
+        }
+
+        return stripped;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -211,7 +256,7 @@ public class MinecraftUniformModule extends UniformModuleImpl {
         if (value == null) return entityData;
 
         if (entityData.getType() == EntityDataTypes.ADV_COMPONENT && value instanceof Component component) {
-            Component converted = formatComponent(component, receiver);
+            Component converted = formatComponent(component, receiver, false);
             if (converted == component) return entityData;
 
             return new EntityData(entityData.getIndex(), EntityDataTypes.ADV_COMPONENT, converted);
@@ -220,7 +265,7 @@ public class MinecraftUniformModule extends UniformModuleImpl {
         if (entityData.getType() == EntityDataTypes.OPTIONAL_ADV_COMPONENT
                 && value instanceof Optional<?> optional
                 && optional.orElse(null) instanceof Component component) {
-            Component converted = formatComponent(component, receiver);
+            Component converted = formatComponent(component, receiver, false);
             if (converted == component) return entityData;
 
             return new EntityData(entityData.getIndex(), EntityDataTypes.OPTIONAL_ADV_COMPONENT, Optional.of(converted));
@@ -230,7 +275,7 @@ public class MinecraftUniformModule extends UniformModuleImpl {
             Component component = Component.text(string);
             if (!componentFormatter.needsParsing(component)) return entityData;
 
-            Component converted = formatComponent(component, receiver);
+            Component converted = formatComponent(component, receiver, false);
             if (converted == component) return entityData;
 
             return new EntityData(entityData.getIndex(), EntityDataTypes.STRING, componentSerializer.toLegacy(converted));
@@ -260,7 +305,7 @@ public class MinecraftUniformModule extends UniformModuleImpl {
             Component component = componentSerializer.fromJson(json);
             if (component == null || !componentFormatter.needsParsing(component)) return null;
 
-            Component converted = formatComponent(component, receiver);
+            Component converted = formatComponent(component, receiver, false);
             if (converted == null || converted == component) return null;
 
             return componentSerializer.toJson(converted);
