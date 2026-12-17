@@ -69,7 +69,11 @@ public class TelegramModuleImpl implements TelegramModule {
     public void onDisable() {
         hookFuture = CompletableFuture.completedFuture(null);
 
-        telegramIntegration.get().unhook();
+        TelegramIntegration integration = telegramIntegration.get();
+
+        integration.cancelPendingHook();
+
+        taskScheduler.runAsync(name(), integration::disconnect);
     }
 
     private void loadLibraries(LibraryResolver libraryResolver) {

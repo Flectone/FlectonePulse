@@ -70,7 +70,11 @@ public class DiscordModuleImpl implements DiscordModule {
     public void onDisable() {
         hookFuture = CompletableFuture.completedFuture(null);
 
-        discordIntegration.get().unhook();
+        DiscordIntegration integration = discordIntegration.get();
+
+        integration.cancelPendingHook();
+
+        taskScheduler.runAsync(name(), integration::disconnect);
     }
 
     @Override

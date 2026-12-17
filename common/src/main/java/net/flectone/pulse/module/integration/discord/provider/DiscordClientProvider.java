@@ -3,16 +3,22 @@ package net.flectone.pulse.module.integration.discord.provider;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import discord4j.common.ReactorResources;
+import discord4j.common.operator.RateLimitOperator;
+import discord4j.common.retry.ReconnectOptions;
 import discord4j.core.GatewayDiscordClient;
+import discord4j.core.event.EventDispatcher;
 import discord4j.core.object.entity.ApplicationInfo;
 import discord4j.core.object.presence.Activity;
 import discord4j.core.object.presence.ClientActivity;
 import discord4j.core.object.presence.ClientPresence;
 import discord4j.core.object.presence.Status;
 import discord4j.core.shard.GatewayBootstrap;
+import discord4j.core.shard.LocalShardCoordinator;
 import discord4j.gateway.GatewayReactorResources;
 import discord4j.gateway.intent.Intent;
 import discord4j.gateway.intent.IntentSet;
+import discord4j.voice.VoiceReactorResources;
+import io.netty.buffer.ByteBuf;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.BuildConfig;
 import net.flectone.pulse.config.Integration;
@@ -51,40 +57,56 @@ public class DiscordClientProvider {
 
     @Nullable
     public DiscordClient create() {
-        discordClient = null;
+        dispose();
 
         String token = systemVariableResolver.substituteEnvVars(discordModule.config().token());
-        if (StringUtils.isEmpty(token)) return discordClient;
+        if (StringUtils.isEmpty(token)) return null;
 
-        connectionProvider = createConnectionProvider();
-        loopResources = LoopResources.create(BuildConfig.PROJECT_NAME + "-discord-io");
-        timerScheduler = Schedulers.newParallel(BuildConfig.PROJECT_NAME + "-discord-parallel", Schedulers.DEFAULT_POOL_SIZE, true);
+        try {
+            timerScheduler = Schedulers.newParallel(BuildConfig.PROJECT_NAME + "-discord-parallel", Schedulers.DEFAULT_POOL_SIZE, true);
+            connectionProvider = createConnectionProvider(timerScheduler);
+            loopResources = LoopResources.create(BuildConfig.PROJECT_NAME + "-discord-io");
 
-        discord4j.core.DiscordClient discord4JClient = createDiscord4JClient(createHttpClient());
-        GatewayDiscordClient gateway = createGatewayClient(discord4JClient, createClientPresence());
-        if (gateway == null) return discordClient;
+            discord4j.core.DiscordClient discord4JClient = createDiscord4JClient(token, createHttpClient());
+            GatewayDiscordClient gateway = createGatewayClient(discord4JClient, createClientPresence());
+            if (gateway == null) {
+                dispose();
+                return null;
+            }
 
-        ApplicationInfo applicationInfo = gateway.getApplicationInfo().block();
-        if (applicationInfo == null) return discordClient;
+            ApplicationInfo applicationInfo = gateway.getApplicationInfo().block();
+            if (applicationInfo == null) {
+                try {
+                    gateway.logout().block(Duration.ofSeconds(10));
+                } catch (Exception _) {
+                    // just ignore
+                }
+                dispose();
+                return null;
+            }
 
-        long clientID = applicationInfo.getId().asLong();
+            long clientID = applicationInfo.getId().asLong();
 
-        FPlayer fPlayer = FPlayer.builder()
-                .id(randomGenerator.nextInt(Integer.MIN_VALUE, -1))
-                .name(discordModule.localization(FPlayer.UNKNOWN).senderName())
-                .uuid(UUID.randomUUID())
-                .type(FPlayer.INTEGRATION_TYPE)
-                .build();
+            FPlayer fPlayer = FPlayer.builder()
+                    .id(randomGenerator.nextInt(Integer.MIN_VALUE, -1))
+                    .name(discordModule.localization(FPlayer.UNKNOWN).senderName())
+                    .uuid(UUID.randomUUID())
+                    .type(FPlayer.INTEGRATION_TYPE)
+                    .build();
 
-        discordClient = new DiscordClient(
-                token,
-                fPlayer,
-                discord4JClient,
-                gateway,
-                clientID
-        );
+            discordClient = new DiscordClient(
+                    token,
+                    fPlayer,
+                    discord4JClient,
+                    gateway,
+                    clientID
+            );
 
-        return discordClient;
+            return discordClient;
+        } catch (Exception e) {
+            dispose();
+            throw e;
+        }
     }
 
     @Nullable
@@ -107,13 +129,11 @@ public class DiscordClientProvider {
     }
 
     @NonNull
-    private ConnectionProvider createConnectionProvider() {
-        dispose();
-
+    private ConnectionProvider createConnectionProvider(@NonNull Scheduler scheduler) {
         return ConnectionProvider.builder(BuildConfig.PROJECT_NAME + "-discord")
                 .maxIdleTime(Duration.ofSeconds(30))
                 .maxLifeTime(Duration.ofMinutes(5))
-                .evictInBackground(Duration.ofSeconds(30))
+                .evictInBackground(Duration.ofSeconds(30), scheduler)
                 .disposeTimeout(Duration.ofSeconds(10))
                 .build();
     }
@@ -131,12 +151,12 @@ public class DiscordClientProvider {
             }
         }
 
-        Scheduler currentTimerScheduler = timerScheduler;
-        if (currentTimerScheduler != null) {
-            timerScheduler = null;
+        ConnectionProvider currentConnectionProvider = connectionProvider;
+        if (currentConnectionProvider != null) {
+            connectionProvider = null;
 
             try {
-                currentTimerScheduler.disposeGracefully().block(Duration.ofSeconds(10));
+                currentConnectionProvider.disposeLater().block(Duration.ofSeconds(10));
             } catch (Exception _) {
                 // just ignore
             }
@@ -153,12 +173,12 @@ public class DiscordClientProvider {
             }
         }
 
-        ConnectionProvider currentConnectionProvider = connectionProvider;
-        if (currentConnectionProvider != null) {
-            connectionProvider = null;
+        Scheduler currentTimerScheduler = timerScheduler;
+        if (currentTimerScheduler != null) {
+            timerScheduler = null;
 
             try {
-                currentConnectionProvider.disposeLater().block(Duration.ofSeconds(30));
+                currentTimerScheduler.disposeGracefully().block(Duration.ofSeconds(10));
             } catch (Exception _) {
                 // just ignore
             }
@@ -189,13 +209,15 @@ public class DiscordClientProvider {
                 });
     }
 
-    private discord4j.core.@NonNull DiscordClient createDiscord4JClient(@NonNull HttpClient httpClient) {
-        return discord4j.core.DiscordClient.builder(systemVariableResolver.substituteEnvVars(discordModule.config().token()))
+    private discord4j.core.@NonNull DiscordClient createDiscord4JClient(@NonNull String token, @NonNull HttpClient httpClient) {
+        return discord4j.core.DiscordClient.builder(token)
                 .setReactorResources(ReactorResources.builder()
                         .httpClient(httpClient)
                         .timerTaskScheduler(timerScheduler)
+                        .blockingTaskScheduler(Schedulers.boundedElastic())
                         .build()
                 )
+                .setGlobalRateLimiter(new DiscordGlobalRateLimiter(timerScheduler))
                 .build();
     }
 
@@ -208,7 +230,30 @@ public class DiscordClientProvider {
             gatewayBootstrap = gatewayBootstrap.setInitialPresence(_ -> clientPresence);
         }
 
-        return gatewayBootstrap.setGatewayReactorResources(reactorResources -> GatewayReactorResources.builder(reactorResources).build())
+        ReconnectOptions reconnectOptions = ReconnectOptions.builder()
+                .setBackoffScheduler(timerScheduler)
+                .build();
+
+        return gatewayBootstrap
+                .setEventDispatcher(EventDispatcher.builder()
+                        .eventSink(spec -> spec.multicast().onBackpressureBuffer())
+                        .eventScheduler(timerScheduler)
+                        .build()
+                )
+                .setShardCoordinator(LocalShardCoordinator.create(() ->
+                        new RateLimitOperator<ByteBuf>(1, Duration.ofSeconds(6), timerScheduler, timerScheduler)::apply
+                ))
+                .setReconnectOptions(reconnectOptions)
+                .setVoiceReconnectOptions(reconnectOptions)
+                .setGatewayReactorResources(reactorResources -> GatewayReactorResources.builder(reactorResources)
+                        .payloadSenderScheduler(timerScheduler)
+                        .build()
+                )
+                .setVoiceReactorResources(reactorResources -> VoiceReactorResources.builder(reactorResources)
+                        .sendTaskScheduler(timerScheduler)
+                        .receiveTaskScheduler(timerScheduler)
+                        .build()
+                )
                 .login()
                 .block();
     }

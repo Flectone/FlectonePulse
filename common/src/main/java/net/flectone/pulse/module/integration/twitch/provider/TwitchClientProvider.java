@@ -32,12 +32,12 @@ public class TwitchClientProvider {
 
     @Nullable
     public TwitchClient create() {
-        twitchClient = null;
+        dispose();
 
         Integration.Twitch integration = twitchModule.config();
         String token = systemVariableResolver.substituteEnvVars(integration.token());
         String identityProvider = systemVariableResolver.substituteEnvVars(integration.clientID());
-        if (StringUtils.isEmpty(token) || StringUtils.isEmpty(identityProvider)) return twitchClient;
+        if (StringUtils.isEmpty(token) || StringUtils.isEmpty(identityProvider)) return null;
 
         com.github.twitch4j.TwitchClient client = createTwitch4JClient(identityProvider, token);
 
@@ -61,6 +61,25 @@ public class TwitchClientProvider {
     @Nullable
     public TwitchClient get() {
         return twitchClient;
+    }
+
+    public void dispose() {
+        TwitchClient currentClient = twitchClient;
+        if (currentClient == null) return;
+
+        twitchClient = null;
+
+        try {
+            currentClient.client().close();
+        } catch (Exception _) {
+            // just ignore
+        }
+
+        try {
+            currentClient.client().getEventManager().close();
+        } catch (Exception _) {
+            // just ignore
+        }
     }
 
     private com.github.twitch4j.TwitchClient createTwitch4JClient(@NonNull String identityProvider,

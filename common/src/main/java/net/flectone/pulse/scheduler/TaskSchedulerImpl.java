@@ -395,6 +395,7 @@ public class TaskSchedulerImpl implements TaskScheduler {
 
         ThreadFactory factory = Thread.ofPlatform()
                 .name(THREAD_PREFIX, 0L)
+                .uncaughtExceptionHandler((_, throwable) -> fLogger.warning("Task execution failed:", throwable))
                 .factory();
 
         ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(

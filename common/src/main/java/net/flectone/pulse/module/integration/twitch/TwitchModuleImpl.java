@@ -70,7 +70,11 @@ public class TwitchModuleImpl implements TwitchModule {
     public void onDisable() {
         hookFuture = CompletableFuture.completedFuture(null);
 
-        twitchIntegration.get().unhook();
+        TwitchIntegration integration = twitchIntegration.get();
+
+        integration.cancelPendingHook();
+
+        taskScheduler.runAsync(name(), integration::disconnect);
     }
 
     @Override
@@ -128,12 +132,18 @@ public class TwitchModuleImpl implements TwitchModule {
 
     // I hate this library...
     private void loadLibraries(LibraryResolver libraryResolver) {
+        Relocation jacksonRelocation = Relocation.builder()
+                .pattern("com{}fasterxml{}jackson")
+                .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".twitch.jackson")
+                .build();
+
         libraryResolver.loadLibrary(Library.builder()
                 .groupId("com{}github{}philippheuer{}credentialmanager")
                 .artifactId("credentialmanager")
-                .version("0.4.0")
+                .version("0.5.0")
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -228,6 +238,7 @@ public class TwitchModuleImpl implements TwitchModule {
                 .artifactId("twitch4j-eventsub-common")
                 .version(BuildConfig.TWITCH4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -236,6 +247,7 @@ public class TwitchModuleImpl implements TwitchModule {
                 .artifactId("twitch4j-eventsub-websocket")
                 .version(BuildConfig.TWITCH4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -244,6 +256,7 @@ public class TwitchModuleImpl implements TwitchModule {
                 .artifactId("twitch4j-extensions")
                 .version(BuildConfig.TWITCH4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -286,6 +299,7 @@ public class TwitchModuleImpl implements TwitchModule {
                 .artifactId("twitch4j-messaginginterface")
                 .version(BuildConfig.TWITCH4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -294,14 +308,7 @@ public class TwitchModuleImpl implements TwitchModule {
                 .artifactId("twitch4j-pubsub")
                 .version(BuildConfig.TWITCH4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
-                .build()
-        );
-
-        libraryResolver.loadLibrary(Library.builder()
-                .groupId("com{}github{}twitch4j")
-                .artifactId("twitch4j-util")
-                .version(BuildConfig.TWITCH4J_VERSION)
-                .repository(BuildConfig.MAVEN_REPOSITORY)
+                .relocate(jacksonRelocation)
                 .build()
         );
 
@@ -420,14 +427,10 @@ public class TwitchModuleImpl implements TwitchModule {
         libraryResolver.loadLibrary(Library.builder()
                 .groupId("com{}fasterxml{}jackson{}core")
                 .artifactId("jackson-annotations")
-                .version("2.17.1")
+                .version("2.21")
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
-                .relocate(Relocation.builder()
-                        .pattern("com{}fasterxml{}jackson")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".twitch.jackson")
-                        .build()
-                )
+                .relocate(jacksonRelocation)
                 .build()
         );
 

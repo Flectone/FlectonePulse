@@ -57,7 +57,7 @@ public class TwitchIntegration implements FIntegration {
             if (twitchClient == null) return;
 
             if (taskGeneration.get() != taskId) {
-                twitchClient.client().close();
+                twitchClientProvider.dispose();
                 return;
             }
 
@@ -107,16 +107,27 @@ public class TwitchIntegration implements FIntegration {
 
             logHook();
         } catch (Exception e) {
+            twitchClientProvider.dispose();
             logHookFailed(e);
         }
     }
 
+    public long cancelPendingHook() {
+        return taskGeneration.incrementAndGet();
+    }
+
     @Override
     public void unhook() {
-        TwitchClient twitchClient = twitchClientProvider.get();
-        if (twitchClient == null) return;
+        cancelPendingHook();
+        disconnect();
+    }
 
-        twitchClient.client().close();
+    public void disconnect() {
+        TwitchClient twitchClient = twitchClientProvider.get();
+
+        twitchClientProvider.dispose();
+
+        if (twitchClient == null) return;
 
         logUnhook();
     }

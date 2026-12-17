@@ -62,11 +62,7 @@ public class TelegramIntegration implements FIntegration {
             if (telegramClient == null) return;
 
             if (taskGeneration.get() != taskId) {
-                try {
-                    telegramClient.application().close();
-                } catch (Exception _) {
-                    // just ignore
-                }
+                telegramClientProvider.dispose();
                 return;
             }
 
@@ -83,16 +79,27 @@ public class TelegramIntegration implements FIntegration {
 
             logHook();
         } catch (Exception e) {
+            telegramClientProvider.dispose();
             logHookFailed(e);
         }
     }
 
+    public long cancelPendingHook() {
+        return taskGeneration.incrementAndGet();
+    }
+
     @Override
     public void unhook() {
+        cancelPendingHook();
+        disconnect();
+    }
+
+    public void disconnect() {
         TelegramClient telegramClient = telegramClientProvider.get();
-        if (telegramClient == null) return;
 
         telegramClientProvider.dispose();
+
+        if (telegramClient == null) return;
 
         logUnhook();
     }

@@ -39,30 +39,34 @@ public class TelegramClientProvider {
     private final FLogger fLogger;
 
     private volatile TelegramClient telegramClient;
+    private volatile TelegramBotsLongPollingApplication application;
     private volatile ScheduledExecutorService pollingExecutor;
+    private volatile OkHttpClient httpClient;
 
     @Nullable
     public TelegramClient create() {
-        telegramClient = null;
+        dispose();
 
         String token = systemVariableResolver.substituteEnvVars(telegramModule.config().token());
-        if (StringUtils.isEmpty(token)) return telegramClient;
+        if (StringUtils.isEmpty(token)) return null;
 
         try {
+            httpClient = createHttpClient();
+
             // create client
-            OkHttpTelegramClient client = new OkHttpTelegramClient(createHttpClient(), token);
+            OkHttpTelegramClient client = new OkHttpTelegramClient(httpClient, token);
 
             // create application
-            TelegramBotsLongPollingApplication application = new TelegramBotsLongPollingApplication();
+            application = new TelegramBotsLongPollingApplication();
 
             // due to jackson relocation, we can't use the constructor with the OkHttpClient change, so we do it via reflection
             // waiting for https://github.com/rubenlagus/TelegramBots/pull/1583
             Field okHttpClientCreatorField = TelegramBotsLongPollingApplication.class.getDeclaredField("okHttpClientCreator");
             okHttpClientCreatorField.setAccessible(true);
-            okHttpClientCreatorField.set(application, (Supplier<OkHttpClient>) this::createHttpClient);
+            okHttpClientCreatorField.set(application, (Supplier<OkHttpClient>) () -> httpClient);
 
-            pollingExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread thread = new Thread(r, "FlectonePulse-telegram-polling");
+            pollingExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "FlectonePulse-telegram-polling");
                 thread.setDaemon(true);
                 return thread;
             });
@@ -89,6 +93,7 @@ public class TelegramClientProvider {
             );
 
         } catch (Exception e) {
+            dispose();
             fLogger.warning(e);
         }
 
@@ -101,12 +106,14 @@ public class TelegramClientProvider {
     }
 
     public void dispose() {
-        TelegramClient currentClient = telegramClient;
-        if (currentClient != null) {
-            telegramClient = null;
+        telegramClient = null;
+
+        TelegramBotsLongPollingApplication currentApplication = application;
+        if (currentApplication != null) {
+            application = null;
 
             try {
-                currentClient.application().close();
+                currentApplication.close();
             } catch (Exception _) {
                 // just ignore
             }
@@ -116,14 +123,29 @@ public class TelegramClientProvider {
         if (currentExecutor != null) {
             pollingExecutor = null;
 
-            currentExecutor.shutdown();
+            currentExecutor.shutdownNow();
 
             try {
-                if (!currentExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
-                    currentExecutor.shutdownNow();
+                currentExecutor.awaitTermination(5, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        OkHttpClient currentHttpClient = httpClient;
+        if (currentHttpClient != null) {
+            httpClient = null;
+
+            currentHttpClient.dispatcher().cancelAll();
+            currentHttpClient.connectionPool().evictAll();
+            currentHttpClient.dispatcher().executorService().shutdown();
+
+            try {
+                if (!currentHttpClient.dispatcher().executorService().awaitTermination(5, TimeUnit.SECONDS)) {
+                    currentHttpClient.dispatcher().executorService().shutdownNow();
                 }
             } catch (InterruptedException _) {
-                currentExecutor.shutdownNow();
+                currentHttpClient.dispatcher().executorService().shutdownNow();
                 Thread.currentThread().interrupt();
             }
         }

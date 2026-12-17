@@ -21,7 +21,6 @@ import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.util.LazyInstance;
 import org.apache.commons.lang3.math.NumberUtils;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -62,7 +61,7 @@ public class DiscordIntegration implements FIntegration {
             if (discordClient == null) return;
 
             if (taskGeneration.get() != taskId) {
-                discordClient.gateway().logout().block(Duration.ofSeconds(10));
+                discordClientProvider.dispose();
                 return;
             }
 
@@ -86,16 +85,27 @@ public class DiscordIntegration implements FIntegration {
 
             logHook();
         } catch (Exception e) {
+            discordClientProvider.dispose();
             logHookFailed(e);
         }
     }
 
+    public long cancelPendingHook() {
+        return taskGeneration.incrementAndGet();
+    }
+
     @Override
     public void unhook() {
+        cancelPendingHook();
+        disconnect();
+    }
+
+    public void disconnect() {
         DiscordClient discordClient = discordClientProvider.get();
-        if (discordClient == null) return;
 
         discordClientProvider.dispose();
+
+        if (discordClient == null) return;
 
         discordWebhookService.clearAll();
 
