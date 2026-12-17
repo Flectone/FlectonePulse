@@ -13,7 +13,7 @@ public class RandomGeneratorImpl implements RandomGenerator {
     @Override
     public int nextInt(int start, int end) {
         if (start > end) return 0;
-        return start == end ? start : start + ThreadLocalRandom.current().nextInt(end - start);
+        return start == end ? start : ThreadLocalRandom.current().nextInt(start, end);
     }
 
     @Override

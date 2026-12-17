@@ -13,6 +13,7 @@ import net.flectone.pulse.resolver.SystemVariableResolver;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
@@ -72,7 +73,7 @@ public class BackupCreatorImpl implements BackupCreator {
 
         try {
             Files.createDirectories(backupFilePath.getParent());
-            Files.copy(pathToFile, backupFilePath);
+            Files.copy(pathToFile, backupFilePath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             fLogger.warning("Failed to backup %s", e, fileName);
         }

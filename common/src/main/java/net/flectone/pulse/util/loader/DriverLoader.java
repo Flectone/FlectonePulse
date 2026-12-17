@@ -8,13 +8,10 @@ import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.BuildConfig;
 import net.flectone.pulse.constant.DatabaseType;
 import net.flectone.pulse.exception.LibraryLoadException;
-import net.flectone.pulse.persistence.database.driver.DriverWrapper;
 import net.flectone.pulse.resolver.LibraryResolver;
 import org.jspecify.annotations.NonNull;
 
 import java.sql.Driver;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -27,14 +24,7 @@ public class DriverLoader {
     private final LibraryResolver libraryResolver;
 
     public Driver getOrLoad(DatabaseType type) {
-        Driver driver = registeredDrivers.get(type);
-        if (driver != null) return driver;
-
-        driver = load(type);
-
-        registeredDrivers.put(type, driver);
-
-        return driver;
+        return registeredDrivers.computeIfAbsent(type, this::load);
     }
 
     public Driver load(DatabaseType type) {
@@ -51,7 +41,7 @@ public class DriverLoader {
                         .build()
                 );
 
-                yield register("postgresql", "org.postgresql.Driver");
+                yield create("postgresql", "org.postgresql.Driver");
             }
             case H2 -> {
                 libraryResolver.loadLibrary(Library.builder()
@@ -64,7 +54,7 @@ public class DriverLoader {
                         .build()
                 );
 
-                yield register("h2", "org.h2.Driver");
+                yield create("h2", "org.h2.Driver");
             }
             case SQLITE -> {
                 libraryResolver.loadLibrary(Library.builder()
@@ -77,7 +67,7 @@ public class DriverLoader {
                         .build()
                 );
 
-                yield register("sqlite", "org.sqlite.JDBC");
+                yield create("sqlite", "org.sqlite.JDBC");
             }
             case MYSQL -> {
                 libraryResolver.loadLibrary(Library.builder()
@@ -91,7 +81,7 @@ public class DriverLoader {
                         .build()
                 );
 
-                yield register("mysql", "com.mysql.cj.jdbc.Driver");
+                yield create("mysql", "com.mysql.cj.jdbc.Driver");
             }
             case MARIADB -> {
                 libraryResolver.loadLibrary(Library.builder()
@@ -104,7 +94,7 @@ public class DriverLoader {
                         .build()
                 );
 
-                yield register("mariadb", "org.mariadb.jdbc.Driver");
+                yield create("mariadb", "org.mariadb.jdbc.Driver");
             }
         };
     }
@@ -123,19 +113,6 @@ public class DriverLoader {
         );
 
         return create(loaderId, "org.h2.Driver");
-    }
-
-    @NonNull
-    private Driver register(@NonNull String loaderId, @NonNull String driverClassName) {
-        Driver driver = create(loaderId, driverClassName);
-
-        try {
-            DriverManager.registerDriver(new DriverWrapper(driver));
-        } catch (SQLException e) {
-            throw new LibraryLoadException("Failed to register isolated JDBC driver " + driverClassName, e);
-        }
-
-        return driver;
     }
 
     @NonNull
