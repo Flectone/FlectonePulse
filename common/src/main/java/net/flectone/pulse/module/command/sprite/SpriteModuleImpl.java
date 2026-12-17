@@ -20,8 +20,8 @@ import net.flectone.pulse.platform.controller.ModuleCommandController;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.provider.CommandParserProvider;
 import net.flectone.pulse.scheduler.TaskScheduler;
+import net.flectone.pulse.service.MojangAssetService;
 import net.flectone.pulse.service.SocialService;
-import net.flectone.pulse.util.WebUtil;
 import org.apache.commons.lang3.RegExUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -47,8 +47,6 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class SpriteModuleImpl implements SpriteModule {
 
-    private static final String FLECTONEPULSE_ATLAS_API = "https://flectone.net/files/r/minecraft/<version>/atlases/minecraft_textures_atlas_<atlas>.png.txt";
-    private static final String ATLAS_FILE_NAME = "minecraft_textures_atlas_<atlas>.png.txt";
     private static final Pattern SPRITE_PATTERN = Pattern.compile("^minecraft:|\\s+x=.*");
 
     private final Map<String, List<String>> atlasSpritesMap = new ConcurrentHashMap<>();
@@ -60,7 +58,7 @@ public class SpriteModuleImpl implements SpriteModule {
     private final TaskScheduler taskScheduler;
     private final ModuleController moduleController;
     private final ModuleCommandController commandModuleController;
-    private final WebUtil webUtil;
+    private final MojangAssetService mojangAssetService;
     private final FLogger fLogger;
     private final SocialService socialService;
     private final @Named("minecraftPath") Path minecraftPath;
@@ -68,7 +66,7 @@ public class SpriteModuleImpl implements SpriteModule {
     @Override
     public void onEnable() {
         atlasSpritesMap.clear();
-        lazyLoadLocalAtlases();
+        taskScheduler.runAsync(this::loadLocalAtlases);
 
         String promptCategory = commandModuleController.addPrompt(this, 0, Localization.Command.Prompt::category);
         String promptNumber = commandModuleController.addPrompt(this, 1, Localization.Command.Prompt::number);
@@ -111,7 +109,8 @@ public class SpriteModuleImpl implements SpriteModule {
             return;
         }
 
-        if (atlasSpritesMap.containsKey(atlas)) {
+        String normalizedAtlas = normalizeAtlasName(atlas);
+        if (atlasSpritesMap.containsKey(normalizedAtlas)) {
             sendSprites(fPlayer, atlas, commandContext);
             return;
         }
@@ -143,7 +142,7 @@ public class SpriteModuleImpl implements SpriteModule {
                 return;
             }
 
-            lazyLoadLocalAtlases();
+            loadLocalAtlases();
             sendSprites(fPlayer, atlas, commandContext);
         });
     }
@@ -169,7 +168,7 @@ public class SpriteModuleImpl implements SpriteModule {
     }
 
     private void sendSprites(FPlayer fPlayer, String atlas, CommandContext<FPlayer> commandContext) {
-        List<String> sprites = atlasSpritesMap.get(atlas);
+        List<String> sprites = atlasSpritesMap.get(normalizeAtlasName(atlas));
         if (sprites == null || sprites.isEmpty()) {
             messageDispatcher.dispatch(EventMetadata.builder()
                     .messageContext(fResolver -> MessageContext.builder()
@@ -267,43 +266,49 @@ public class SpriteModuleImpl implements SpriteModule {
         );
     }
 
-    private void lazyLoadLocalAtlases() {
-        taskScheduler.runAsync(() -> {
-            File atlasesFolder = resolveAtlasesFolder().toFile();
-            if (!atlasesFolder.exists()) return;
+    private void loadLocalAtlases() {
+        File atlasesFolder = resolveAtlasesFolder().toFile();
+        if (!atlasesFolder.exists()) return;
 
-            File[] atlases = atlasesFolder.listFiles();
-            if (atlases == null) return;
+        File[] atlases = atlasesFolder.listFiles();
+        if (atlases == null) return;
 
-            for (File atlas : atlases) {
-                String atlasName = StringUtils.replaceEach(
-                        atlas.getName(),
-                        new String[]{"minecraft_textures_atlas_", ".png.txt"},
-                        new String[]{"", ""}
-                );
+        for (File atlas : atlases) {
+            if (!atlas.isFile() || !atlas.getName().endsWith(".txt")) continue;
 
-                if (atlasSpritesMap.containsKey(atlasName)) continue;
+            String atlasName = normalizeAtlasName(StringUtils.replaceEach(
+                    atlas.getName(),
+                    new String[]{"minecraft_textures_atlas_", ".png.txt", ".txt"},
+                    new String[]{"", "", ""}
+            ));
 
-                try (Stream<String> lines = Files.lines(atlas.toPath(), StandardCharsets.UTF_8)) {
-                    atlasSpritesMap.put(atlasName, lines.map(string -> RegExUtils.replaceAll((CharSequence) string, SPRITE_PATTERN, "")).toList());
-                } catch (IOException e) {
-                    fLogger.warning(e);
-                }
+            if (atlasSpritesMap.containsKey(atlasName)) continue;
+
+            try (Stream<String> lines = Files.lines(atlas.toPath(), StandardCharsets.UTF_8)) {
+                List<String> sprites = lines
+                        .map(string -> RegExUtils.replaceAll((CharSequence) string, SPRITE_PATTERN, ""))
+                        .filter(StringUtils::isNotEmpty)
+                        .toList();
+                atlasSpritesMap.put(atlasName, sprites);
+            } catch (IOException e) {
+                fLogger.warning(e);
             }
-        });
+        }
     }
 
     private int downloadAtlasFile(String atlasName) {
-        Path outputPath = resolveAtlasesFolder().resolve(Strings.CS.replace(ATLAS_FILE_NAME, "<atlas>", atlasName));
-        if (Files.exists(outputPath)) return HttpURLConnection.HTTP_OK;
+        String normalizedAtlas = normalizeAtlasName(atlasName);
+        Path atlasesFolder = resolveAtlasesFolder();
+        if (Files.exists(atlasesFolder.resolve(normalizedAtlas + ".txt")) || Files.exists(atlasesFolder.resolve("minecraft_textures_atlas_" + atlasName + ".png.txt"))) {
+            return HttpURLConnection.HTTP_OK;
+        }
 
-        String url = StringUtils.replaceEach(
-                FLECTONEPULSE_ATLAS_API,
-                new String[]{"<version>", "<atlas>"},
-                new String[]{platformServerAdapter.getServerVersionName(), atlasName}
-        );
+        return mojangAssetService.downloadAtlases(platformServerAdapter.getServerVersionName(), normalizedAtlas, atlasesFolder);
+    }
 
-        return webUtil.downloadFile(url, outputPath, false);
+    private String normalizeAtlasName(String atlasName) {
+        // "chest" in older configs maps to Mojang's "chests" atlas
+        return "chest".equalsIgnoreCase(atlasName) ? "chests" : atlasName;
     }
 
     private Path resolveAtlasesFolder() {
