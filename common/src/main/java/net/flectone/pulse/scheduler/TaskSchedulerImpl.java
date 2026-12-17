@@ -327,7 +327,9 @@ public class TaskSchedulerImpl implements TaskScheduler {
             }
 
             if (task.isAsync()) {
-                submitToExecutor(() -> executeAsyncTask(task), false);
+                if (!submitToExecutor(() -> executeAsyncTask(task), false)) {
+                    task.cancel();
+                }
             } else {
                 if (syncTasks == null) {
                     syncTasks = new ArrayList<>();
@@ -352,7 +354,10 @@ public class TaskSchedulerImpl implements TaskScheduler {
     }
 
     private void executeAsyncTask(PulseTaskImpl task) {
-        if (task.isRepeating() && task.isCancelled()) return;
+        if (task.isCancelled()) {
+            task.cancel();
+            return;
+        }
 
         executeTask(task);
     }
@@ -368,21 +373,25 @@ public class TaskSchedulerImpl implements TaskScheduler {
         }
     }
 
-    private void submitToExecutor(Runnable runnable, boolean fallbackToCurrentThread) {
+    private boolean submitToExecutor(Runnable runnable, boolean fallbackToCurrentThread) {
         ExecutorService currentExecutorService = executorService;
         if (currentExecutorService == null || currentExecutorService.isShutdown()) {
             if (fallbackToCurrentThread) {
                 runnable.run();
+                return true;
             }
-            return;
+            return false;
         }
 
         try {
             currentExecutorService.execute(runnable);
+            return true;
         } catch (RejectedExecutionException _) {
             if (fallbackToCurrentThread) {
                 runnable.run();
+                return true;
             }
+            return false;
         }
     }
 
