@@ -5,6 +5,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import net.flectone.pulse.constant.CacheName;
+import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.persistence.database.dao.FPlayerDAO;
 import net.flectone.pulse.platform.registry.CacheRegistryImpl;
@@ -37,8 +38,8 @@ public class FPlayerRepositoryImpl implements FPlayerRepository {
         this.offlinePlayersCache = offlinePlayersCache;
         this.fPlayerDAO = fPlayerDAO;
 
-        cacheRegistry.<UUID, FPlayer>addRemovalListener(CacheName.OFFLINE_PLAYERS, (_, evicted, _) -> {
-            if (evicted != null) {
+        cacheRegistry.<UUID, FPlayer>addRemovalListener(CacheName.OFFLINE_PLAYERS, (key, evicted, _) -> {
+            if (evicted != null && !onlinePlayers.containsKey(key)) {
                 removeFromIndexes(evicted);
             }
         });
@@ -136,11 +137,12 @@ public class FPlayerRepositoryImpl implements FPlayerRepository {
         if (offlineFPlayer == null) return;
 
         offlinePlayersCache.invalidate(uuid);
+        removeFromIndexes(offlineFPlayer);
 
-        FPlayer fPlayer = get(uuid);
+        FPlayer fPlayer = getFromDatabase(uuid);
         if (fPlayer.isUnknown()) return;
 
-        saveToCacheOnline(fPlayer);
+        saveToCache(fPlayer);
     }
 
     @Override
@@ -161,9 +163,18 @@ public class FPlayerRepositoryImpl implements FPlayerRepository {
     public void add(@NonNull FPlayer fPlayer) {
         if (fPlayer.isUnknown()) return;
 
-        onlinePlayers.put(fPlayer.uuid(), fPlayer);
+        FPlayer previousOnline = onlinePlayers.put(fPlayer.uuid(), fPlayer);
+        if (previousOnline != null) {
+            removeFromIndexes(previousOnline);
+        }
+
+        FPlayer previousOffline = offlinePlayersCache.getIfPresent(fPlayer.uuid());
+        if (previousOffline != null) {
+            offlinePlayersCache.invalidate(fPlayer.uuid());
+            removeFromIndexes(previousOffline);
+        }
+
         addToIndexes(fPlayer);
-        offlinePlayersCache.invalidate(fPlayer.uuid());
     }
 
     @Override
@@ -256,15 +267,19 @@ public class FPlayerRepositoryImpl implements FPlayerRepository {
     }
 
     private void saveToCacheOnline(FPlayer fPlayer) {
-        removeFromIndexes(fPlayer);
-
-        onlinePlayers.put(fPlayer.uuid(), fPlayer);
+        FPlayer previous = onlinePlayers.put(fPlayer.uuid(), fPlayer);
+        if (previous != null) {
+            removeFromIndexes(previous);
+        }
 
         addToIndexes(fPlayer);
     }
 
     private void saveToCacheOffline(FPlayer fPlayer) {
-        removeFromIndexes(fPlayer);
+        FPlayer previous = offlinePlayersCache.getIfPresent(fPlayer.uuid());
+        if (previous != null) {
+            removeFromIndexes(previous);
+        }
 
         FPlayer offlineFPlayer = fPlayer.isOnline() ? fPlayer.withOnline(false) : fPlayer;
 
@@ -275,7 +290,9 @@ public class FPlayerRepositoryImpl implements FPlayerRepository {
 
     private void addToIndexes(FPlayer fPlayer) {
         UUID uuid = fPlayer.uuid();
-        nameToUuidIndex.put(fPlayer.name().toLowerCase(Locale.ROOT), uuid);
+        if (!fPlayer.isUnknown() || !FEntity.UNKNOWN_NAME.equals(fPlayer.name())) {
+            nameToUuidIndex.put(fPlayer.name().toLowerCase(Locale.ROOT), uuid);
+        }
         idToUuidIndex.put(fPlayer.id(), uuid);
         if (fPlayer.ip() != null) {
             ipToUuidIndex.put(fPlayer.ip(), uuid);

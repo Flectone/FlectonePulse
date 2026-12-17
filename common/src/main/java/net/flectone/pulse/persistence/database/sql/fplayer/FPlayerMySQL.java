@@ -11,7 +11,7 @@ public interface FPlayerMySQL extends FPlayerSQL {
             UPDATE `fp_player` p
             LEFT JOIN `fp_setting` s ON s.`player` = p.`id` AND s.`type` = 'server'
             SET p.`online` = false
-            WHERE s.`value` IS NULL OR s.`value` = :server
+            WHERE p.`online` = true AND (s.`value` IS NULL OR s.`value` = :server)
             """
     )
     void setOfflineByServer(@Bind("server") String server);

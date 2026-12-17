@@ -11,7 +11,9 @@ import org.jdbi.v3.core.mapper.Nested;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -40,6 +42,7 @@ public class FColorDao implements BaseDAO<FColorSQL> {
 
     public void save(@NonNull FPlayer fPlayer, @NonNull Map<FColor.Type, Set<FColor>> colors) {
         if (database.isClosed()) return;
+        if (fPlayer.isUnknown()) return;
         if (colors.isEmpty()) {
             delete(fPlayer);
             return;
@@ -62,6 +65,7 @@ public class FColorDao implements BaseDAO<FColorSQL> {
 
     public void delete(@NonNull FPlayer fPlayer) {
         if (database.isClosed()) return;
+        if (fPlayer.isUnknown()) return;
 
         useHandle(sql -> sql.deleteFColors(fPlayer.id()));
     }
@@ -112,11 +116,16 @@ public class FColorDao implements BaseDAO<FColorSQL> {
             sql.insertFColorsIfAbsent(names);
 
             Map<String, Integer> nameToId = sql.findFColorIdsByNames(names);
+            Map<String, Integer> lowerNameToId = new HashMap<>(nameToId.size());
+            nameToId.forEach((name, id) -> lowerNameToId.putIfAbsent(name.toLowerCase(Locale.ROOT), id));
 
             sql.batchUpsertPlayerFColors(
                     fPlayer.id(),
                     toUpsert.stream().map(FColor::number).toList(),
-                    toUpsert.stream().map(fColor -> nameToId.get(fColor.name())).toList(),
+                    toUpsert.stream().map(fColor -> {
+                        Integer id = nameToId.get(fColor.name());
+                        return id != null ? id : lowerNameToId.get(fColor.name().toLowerCase(Locale.ROOT));
+                    }).toList(),
                     type.name()
             );
         }

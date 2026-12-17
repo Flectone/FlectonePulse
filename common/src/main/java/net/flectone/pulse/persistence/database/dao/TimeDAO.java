@@ -62,9 +62,13 @@ public class TimeDAO implements BaseDAO<TimeSQL> {
         long currentTime = System.currentTimeMillis();
 
         if (afk) {
+            if (playTime.last() < 0) return;
+
             long newTotal = playTime.total() + (currentTime - playTime.last());
             useHandle(sql -> sql.updateLastSeen(-playTime.last(), newTotal, fPlayer.id()));
         } else {
+            if (playTime.last() >= 0) return;
+
             useHandle(sql -> sql.updateLastSeen(currentTime, playTime.total(), fPlayer.id()));
         }
     }

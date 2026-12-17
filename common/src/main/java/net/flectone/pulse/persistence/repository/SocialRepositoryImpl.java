@@ -54,6 +54,7 @@ public class SocialRepositoryImpl implements SocialRepository {
         if (ignore == null) return Optional.empty();
 
         List<Ignore> ignores = new ArrayList<>(loadIgnores(fPlayer));
+        ignores.removeIf(existing -> existing.id() == ignore.id() || existing.target() == ignore.target());
         ignores.add(ignore);
 
         playerIgnoreCache.put(fPlayer.uuid(), List.copyOf(ignores));

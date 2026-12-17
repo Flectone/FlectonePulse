@@ -48,7 +48,8 @@ public class FPlayerDAO implements BaseDAO<FPlayerSQL> {
             return insertOrUpdateInTransaction(uuid, name, ip, online);
         } catch (Exception e) {
             // player has changed after select and an error appears due to cache, trying to insert a second time
-            if (e.getMessage().contains("Record has changed since last read")) {
+            String message = e.getMessage();
+            if (message != null && message.contains("Record has changed since last read")) {
                 try {
                     return insertOrUpdateInTransaction(uuid, name, ip, online); }
                 catch (Exception retry) {
