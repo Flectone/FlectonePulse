@@ -115,8 +115,12 @@ public class ModuleControllerImpl implements ModuleController {
     public void disable(ModuleSimple module) {
         if (isEnable(module)) {
             ModuleDisableEvent preDisableEvent = eventDispatcher.dispatch(new ModuleDisableEvent(module));
-            if (!preDisableEvent.cancelled()) {
+            if (preDisableEvent.cancelled()) return;
+
+            try {
                 module.onDisable();
+            } catch (Exception e) {
+                fLogger.warning("Failed to disable module " + module.name(), e);
             }
         }
 

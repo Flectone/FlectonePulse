@@ -23,6 +23,7 @@ import net.flectone.pulse.platform.render.HeadTextRender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.*;
 
+import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -132,11 +133,14 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // close all open inventories
         instance.hook(HookType.CLOSE_UIS);
 
+        // disable all modules
+        instance.get(ModuleController.class).terminate();
+
         // unregister all listeners
         instance.get(ListenerRegistry.class).unregisterAll();
 
-        // disable all modules
-        instance.get(ModuleController.class).terminate();
+        // disable translation service
+        instance.get(TranslationService.class).onDisable();
 
         // get fplayer service
         FPlayerService fPlayerService = instance.get(FPlayerService.class);
@@ -157,6 +161,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
 
         // disconnect from database
         instance.get(Database.class).disconnect();
+
+        // close http client
+        instance.get(HttpClient.class).close();
 
         // log plugin disabled
         fLogger.logDisabled();
@@ -188,6 +195,12 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // save reloadListeners to call them later
         Map<Event.Priority, List<UnaryOperator<Event>>> reloadListeners = listenerRegistry.getPulseListeners(ReloadEvent.class);
 
+        // get module controller
+        ModuleController moduleController = instance.get(ModuleController.class);
+
+        // reload modules and their children
+        moduleController.terminate();
+
         // clear listeners and register default listeners
         listenerRegistry.onDisable();
 
@@ -199,12 +212,6 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
 
         // reload moderation service
         instance.get(ModerationService.class).invalidate();
-
-        // get module controller
-        ModuleController moduleController = instance.get(ModuleController.class);
-
-        // reload modules and their children
-        moduleController.terminate();
 
         // get task scheduler
         TaskScheduler taskScheduler = instance.get(TaskScheduler.class);

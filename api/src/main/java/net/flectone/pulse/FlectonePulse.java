@@ -85,10 +85,10 @@ public interface FlectonePulse extends LoaderBootstrap {
      * @throws InitException always thrown with the processed error message
      */
     default void throwInitException(Exception e) throws InitException {
-        String errorMessage = e.getMessage();
+        String errorMessage = e.getMessage() != null ? e.getMessage() : e.toString();
 
         if (!FLogger.DEBUG_ENABLED) {
-            String[] lines = e.getMessage().split("\n");
+            String[] lines = errorMessage.split("\n");
             StringBuilder stringBuilder = new StringBuilder();
 
             for (int i = 0; i < Math.min(25, lines.length); i++) {

@@ -78,6 +78,14 @@ public class MinecraftTranslationService implements TranslationService {
         GlobalTranslator.translator().addSource(translator);
     }
 
+    @Override
+    public void onDisable() {
+        if (translator == null) return;
+
+        GlobalTranslator.translator().removeSource(translator);
+        translator = null;
+    }
+
     public boolean downloadLocalizationFile(String language) {
         boolean isModern = detectModernVersion();
         Path outputPath = resolveLocalizationFile(isModern);
@@ -158,13 +166,18 @@ public class MinecraftTranslationService implements TranslationService {
     }
 
     private boolean detectModernVersion() {
+        HttpURLConnection connection = null;
         try {
             String url = buildLocalizationUrl(getVersion(), "en_us", ".json");
-            HttpURLConnection connection = webUtil.createConnection(url);
+            connection = webUtil.createConnection(url);
             return connection.getResponseCode() == HttpURLConnection.HTTP_OK;
         } catch (IOException _) {
             // legacy version
             return false;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 
