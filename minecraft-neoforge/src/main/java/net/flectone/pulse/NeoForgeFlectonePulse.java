@@ -21,6 +21,7 @@ import net.flectone.pulse.platform.controller.MinecraftDialogController;
 import net.flectone.pulse.platform.controller.MinecraftInventoryController;
 import net.flectone.pulse.resolver.LibraryResolver;
 import net.flectone.pulse.resolver.NeoForgeLibraryResolver;
+import net.flectone.pulse.resolver.ReflectionResolver;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.Connection;
@@ -31,10 +32,15 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.reflect.Field;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 @Getter
@@ -96,7 +102,7 @@ public class NeoForgeFlectonePulse implements FlectonePulse {
     public void onEnable() {
         if (!isReady()) return;
 
-        removeDefaultFabricCommands();
+        removeDefaultNeoForgeCommands();
 
         // get scheduler
         TaskScheduler taskScheduler = get(TaskScheduler.class);
@@ -110,14 +116,45 @@ public class NeoForgeFlectonePulse implements FlectonePulse {
         injector.getInstance(FlectonePulseAPIImpl.class).onEnable();
     }
 
-    private void removeDefaultFabricCommands() {
+    private void removeDefaultNeoForgeCommands() {
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> {
             CommandNode<CommandSourceStack> root = event.getDispatcher().getRoot();
+            Set<String> commands = injector.getInstance(FileFacade.class).config().internal().vanillaCommandsToRemove();
+            if (commands.isEmpty()) return;
 
-            for (String command : injector.getInstance(FileFacade.class).config().internal().vanillaCommandsToRemove()) {
-                root.getChildren().removeIf(node -> node.getName().equals(command));
+            ReflectionResolver reflectionResolver = injector.getInstance(ReflectionResolver.class);
+            Map<?, ?> children = getCommandNodeMap(reflectionResolver, root, "children");
+            Map<?, ?> literals = getCommandNodeMap(reflectionResolver, root, "literals");
+
+            for (String command : commands) {
+                if (children != null) {
+                    children.remove(command);
+                } else {
+                    root.getChildren().removeIf(node -> node.getName().equals(command));
+                }
+
+                if (literals != null) {
+                    literals.remove(command);
+                }
             }
         });
+    }
+
+    private @Nullable Map<?, ?> getCommandNodeMap(ReflectionResolver reflectionResolver,
+                                                  CommandNode<CommandSourceStack> root,
+                                                  String fieldName) {
+        try {
+            Field field = CommandNode.class.getDeclaredField(fieldName);
+            field.setAccessible(true);
+
+            MethodHandle getter = reflectionResolver.unreflect(lookup -> lookup.unreflectGetter(field));
+            if (getter == null) return null;
+
+            return (Map<?, ?>) getter.invoke(root);
+        } catch (Throwable e) {
+            fLogger.warning("Failed to access Brigadier CommandNode.%s: %s", fieldName, e.getMessage());
+            return null;
+        }
     }
 
     @Override

@@ -38,8 +38,7 @@ public class NeoForgeProxy implements Proxy {
         return fileFacade.config().proxy().bungeecord() || fileFacade.config().proxy().velocity();
     }
 
-    @Override
-    public void onEnable() {
+    public void registerPayloadHandler() {
         if (payloadType != null) return;
 
         payloadType = neoForgeVersionAdapter.createPayloadType(Proxy.CHANNEL);
@@ -64,6 +63,11 @@ public class NeoForgeProxy implements Proxy {
                     }
             );
         });
+    }
+
+    @Override
+    public void onEnable() {
+        registerPayloadHandler();
     }
 
     @Override

@@ -32,12 +32,12 @@ public class NeoForgeProxyRegistry extends ProxyRegistryImpl {
     public void onEnable() {
         super.onEnable();
 
+        NeoForgeProxy proxy = neoForgeProxy.get();
+        proxy.registerPayloadHandler();
+
         Config config = fileFacade.config();
         if (config.proxy().bungeecord() || config.proxy().velocity()) {
             warnIfLocalDatabase();
-
-            NeoForgeProxy proxy = neoForgeProxy.get();
-            proxy.onEnable();
 
             registry(proxy);
         }
