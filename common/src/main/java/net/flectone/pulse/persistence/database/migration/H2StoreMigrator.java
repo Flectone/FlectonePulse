@@ -21,8 +21,8 @@ import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Matcher;
@@ -48,7 +48,7 @@ public class H2StoreMigrator {
     );
 
     private final @Named("backupPath") Path backupPath;
-    private final SimpleDateFormat simpleDataFormat;
+    private final DateTimeFormatter dateTimeFormatter;
     private final DriverLoader driverLoader;
     private final FLogger fLogger;
 
@@ -164,7 +164,7 @@ public class H2StoreMigrator {
     private Path moveToBackup(Path databaseFile, int storeFormat) {
         Path backupFile = backupPath
                 .resolve("h2-store-format-" + storeFormat)
-                .resolve(databaseFile.getFileName() + "_" + simpleDataFormat.format(new Date()));
+                .resolve(databaseFile.getFileName() + "_" + LocalDateTime.now().format(dateTimeFormatter));
 
         try {
             Files.createDirectories(backupFile.getParent());

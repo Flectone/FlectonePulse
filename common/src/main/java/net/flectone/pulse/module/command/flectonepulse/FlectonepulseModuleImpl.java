@@ -57,9 +57,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.*;
-import java.text.SimpleDateFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -90,7 +91,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     private final MessageDispatcher messageDispatcher;
     private final ModuleController moduleController;
     private final ModuleCommandController commandModuleController;
-    private final SimpleDateFormat simpleDateFormat;
+    private final DateTimeFormatter dateTimeFormatter;
     private final MetricsService metricsService;
     private final MessagePipeline messagePipeline;
     private final SocialService socialService;
@@ -617,12 +618,12 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
     private String getFilenameExported(CommandContext<FPlayer> commandContext) {
         Optional<String> optionalFileName = commandContext.optional(commandModuleController.getPrompt(this, 1));
-        return optionalFileName.orElse("export_" + simpleDateFormat.format(new Date())) + ZIP_EXTENSION;
+        return optionalFileName.orElse("export_" + LocalDateTime.now().format(dateTimeFormatter)) + ZIP_EXTENSION;
     }
 
     private String getFilenameDatabase(CommandContext<FPlayer> commandContext) {
         Optional<String> optionalFileName = commandContext.optional(commandModuleController.getPrompt(this, 1));
-        return optionalFileName.orElse("database_" + simpleDateFormat.format(new Date())) + JSON_EXTENSION;
+        return optionalFileName.orElse("database_" + LocalDateTime.now().format(dateTimeFormatter)) + JSON_EXTENSION;
     }
 
     private void sendMessageStarting(FPlayer fPlayer, Operation operation) {

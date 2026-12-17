@@ -14,16 +14,16 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class BackupCreatorImpl implements BackupCreator {
 
-    private final SimpleDateFormat simpleDataFormat;
     private final SystemVariableResolver systemVariableResolver;
     private final @Named("backupPath") Path backupPath;
+    private final DateTimeFormatter dateTimeFormatter;
     private final DatabaseExporter databaseExporter;
     private final FLogger fLogger;
 
@@ -51,7 +51,7 @@ public class BackupCreatorImpl implements BackupCreator {
     }
 
     private void backupRows(String preInitVersion, String databaseName, DatabaseType databaseType) {
-        String backupFileName = databaseName + "_" + simpleDataFormat.format(new Date()) + ".json";
+        String backupFileName = databaseName + "_" + LocalDateTime.now().format(dateTimeFormatter) + ".json";
         Path backupFilePath = resolveBackupPath(preInitVersion, backupFileName);
 
         try {
@@ -68,7 +68,7 @@ public class BackupCreatorImpl implements BackupCreator {
     }
 
     private void backup(String preInitVersion, String fileName, Path pathToFile) {
-        String newFileName = fileName + "_" + simpleDataFormat.format(new Date());
+        String newFileName = fileName + "_" + LocalDateTime.now().format(dateTimeFormatter);
         Path backupFilePath = resolveBackupPath(preInitVersion, newFileName);
 
         try {

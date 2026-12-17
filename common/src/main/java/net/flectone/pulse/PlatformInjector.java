@@ -313,8 +313,8 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 
 import java.net.http.HttpClient;
 import java.nio.file.Path;
-import java.text.SimpleDateFormat;
 import java.time.Duration;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -348,7 +348,7 @@ public abstract class PlatformInjector extends AbstractModule {
         bind(ObjectMapper.class).annotatedWith(Names.named("defaultMapper")).toInstance(new ObjectMapper());
 
         // bind date format
-        bind(SimpleDateFormat.class).toInstance(new SimpleDateFormat("yyyy-MM-dd_HH.mm.ss"));
+        bind(DateTimeFormatter.class).toInstance(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss"));
 
         // api
         bind(FlectonePulseAPI.class).to(FlectonePulseAPIImpl.class);
