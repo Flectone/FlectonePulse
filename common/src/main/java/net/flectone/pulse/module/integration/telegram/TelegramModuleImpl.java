@@ -94,15 +94,6 @@ public class TelegramModuleImpl implements TelegramModule {
                 .resolveTransitiveDependencies(true)
                 .build()
         );
-
-        libraryResolver.loadLibrary(Library.builder()
-                .groupId("com{}squareup{}okhttp3")
-                .artifactId("okhttp")
-                .version("5.0.0-alpha.14")
-                .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
-                .build()
-        );
     }
 
     @Override

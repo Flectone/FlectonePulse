@@ -25,6 +25,7 @@ public class HytaleLibraryResolver extends LibraryResolverImpl {
                 .version(BuildConfig.ADVENTURE_API)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
+                .excludeTransitiveDependency("com{}google{}code{}gson", "gson")
                 .relocate(Relocation.builder()
                         .pattern("net{}kyori")
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN)
@@ -72,15 +73,6 @@ public class HytaleLibraryResolver extends LibraryResolverImpl {
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".geantyref")
                         .build()
                 )
-                .build()
-        );
-
-        loadLibrary(Library.builder()
-                .groupId("org{}apache{}logging{}log4j")
-                .artifactId("log4j-core")
-                .version(BuildConfig.APACHE_LOGGING_LOG4J_VERSION)
-                .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
                 .build()
         );
 

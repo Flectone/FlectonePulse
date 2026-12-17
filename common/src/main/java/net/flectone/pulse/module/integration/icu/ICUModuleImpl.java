@@ -76,7 +76,6 @@ public class ICUModuleImpl implements ICUModule {
                 .artifactId("icu4j")
                 .version(BuildConfig.ICU4J_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
                 .build()
         );
     }

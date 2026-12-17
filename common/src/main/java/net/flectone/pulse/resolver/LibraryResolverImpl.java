@@ -128,6 +128,11 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
 
     @Override
     public void loadLibraries() {
+        Relocation guavaRelocation = Relocation.builder()
+                .pattern("com{}google{}common")
+                .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
+                .build();
+
         loadLibrary(Library.builder()
                 .groupId("com{}google{}inject")
                 .artifactId("guice")
@@ -139,11 +144,7 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guice")
                         .build()
                 )
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}common")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
-                        .build()
-                )
+                .relocate(guavaRelocation)
                 .build()
         );
 
@@ -152,12 +153,6 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
                 .artifactId("gson")
                 .version(BuildConfig.GSON_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}common")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
-                        .build()
-                )
                 .relocate(Relocation.builder()
                         .pattern("com{}google{}gson")
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".gson")
@@ -200,16 +195,6 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".snakeyaml")
                         .build()
                 )
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}common")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
-                        .build()
-                )
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}gson")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".gson")
-                        .build()
-                )
                 .build()
         );
 
@@ -228,25 +213,6 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
 
         loadLibrary(Library.builder()
                 .groupId("org{}jdbi")
-                .artifactId("jdbi3-core")
-                .version(BuildConfig.JDBI3_CORE_VERSION)
-                .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
-                .relocate(Relocation.builder()
-                        .pattern("org{}jdbi")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".jdbi3")
-                        .build()
-                )
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}common")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
-                        .build()
-                )
-                .build()
-        );
-
-        loadLibrary(Library.builder()
-                .groupId("org{}jdbi")
                 .artifactId("jdbi3-sqlobject")
                 .version(BuildConfig.JDBI3_CORE_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
@@ -256,11 +222,7 @@ public class LibraryResolverImpl extends LibraryManager implements LibraryResolv
                         .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".jdbi3")
                         .build()
                 )
-                .relocate(Relocation.builder()
-                        .pattern("com{}google{}common")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".guava")
-                        .build()
-                )
+                .relocate(guavaRelocation)
                 .build()
         );
 

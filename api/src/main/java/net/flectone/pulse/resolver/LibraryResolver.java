@@ -20,8 +20,6 @@ public interface LibraryResolver {
      */
     default List<String> getAdventureArtifactIds() {
         return List.of(
-                "adventure-nbt",
-                "adventure-key",
                 "adventure-text-serializer-ansi",
                 "adventure-text-serializer-plain",
                 "adventure-text-serializer-legacy",
