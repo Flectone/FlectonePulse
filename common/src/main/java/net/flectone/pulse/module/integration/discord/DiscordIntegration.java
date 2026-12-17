@@ -14,14 +14,15 @@ import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.module.integration.FIntegration;
 import net.flectone.pulse.module.integration.discord.listener.DiscordMessageListener;
 import net.flectone.pulse.module.integration.discord.model.DiscordClient;
+import net.flectone.pulse.module.integration.discord.parser.DiscordSnowflakeParser;
 import net.flectone.pulse.module.integration.discord.provider.DiscordClientProvider;
 import net.flectone.pulse.module.integration.discord.service.DiscordWebhookService;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.util.LazyInstance;
-import org.apache.commons.lang3.math.NumberUtils;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Singleton
@@ -34,6 +35,7 @@ public class DiscordIntegration implements FIntegration {
     private final MessagePipeline messagePipeline;
     private final DiscordModule discordModule;
     private final DiscordWebhookService discordWebhookService;
+    private final DiscordSnowflakeParser discordSnowflakeParser;
     private final DiscordClientProvider discordClientProvider;
     private final LazyInstance<DiscordMessageListener> discordMessageListener;
 
@@ -120,11 +122,10 @@ public class DiscordIntegration implements FIntegration {
 
             Localization.Integration.Discord localization = discordModule.localization(FPlayer.UNKNOWN);
             for (Map.Entry<String, String> entry : localization.infoChannel().entrySet()) {
-                String id = entry.getKey();
-                if (!NumberUtils.isParsable(id)) continue;
+                Optional<Snowflake> optionalSnowflake = discordSnowflakeParser.parse(entry.getKey());
+                if (optionalSnowflake.isEmpty()) continue;
 
-                Snowflake snowflake = Snowflake.of(id);
-                discordClient.gateway().getChannelById(snowflake)
+                discordClient.gateway().getChannelById(optionalSnowflake.get())
                         .flatMap(channel -> channel.getRestChannel().modify(ChannelModifyRequest.builder().name(messagePipeline.buildPlain(MessageContext.builder()
                                 .module(discordModule.name())
                                 .sender(discordClient.sender())

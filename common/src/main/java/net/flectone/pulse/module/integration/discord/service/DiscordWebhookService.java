@@ -7,6 +7,7 @@ import discord4j.core.spec.WebhookCreateSpec;
 import discord4j.discordjson.json.WebhookData;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.BuildConfig;
+import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.module.integration.discord.DiscordModule;
 import net.flectone.pulse.module.integration.discord.model.DiscordClient;
 import net.flectone.pulse.module.integration.discord.parser.DiscordSnowflakeParser;
@@ -27,6 +28,7 @@ public class DiscordWebhookService {
     private final DiscordModule discordModule;
     private final DiscordSnowflakeParser discordSnowflakeParser;
     private final DiscordClientProvider discordClientProvider;
+    private final FLogger fLogger;
 
     public void initialize() {
         DiscordClient discordClient = discordClientProvider.get();
@@ -45,18 +47,22 @@ public class DiscordWebhookService {
                 .collect(Collectors.toSet());
 
         for (long channelID : uniqueChannels) {
-            List<WebhookData> botWebhooks = discordClient.client().getWebhookService().getChannelWebhooks(channelID)
-                    .filter(data -> data.applicationId().isPresent() && data.applicationId().get().asLong() == discordClient.id())
-                    .collectList()
-                    .block();
+            try {
+                List<WebhookData> botWebhooks = discordClient.client().getWebhookService().getChannelWebhooks(channelID)
+                        .filter(data -> data.applicationId().isPresent() && data.applicationId().get().asLong() == discordClient.id())
+                        .collectList()
+                        .block();
 
-            if (botWebhooks != null && !botWebhooks.isEmpty()) {
-                WebhookData kept = botWebhooks.getFirst();
-                for (int i = 1; i < botWebhooks.size(); i++) {
-                    discordClient.client().getWebhookService().deleteWebhook(botWebhooks.get(i).id().asLong(), null).block();
+                if (botWebhooks != null && !botWebhooks.isEmpty()) {
+                    WebhookData kept = botWebhooks.getFirst();
+                    for (int i = 1; i < botWebhooks.size(); i++) {
+                        discordClient.client().getWebhookService().deleteWebhook(botWebhooks.get(i).id().asLong(), null).block();
+                    }
+
+                    channelWebhooks.put(channelID, kept);
                 }
-
-                channelWebhooks.put(channelID, kept);
+            } catch (Exception e) {
+                fLogger.warning("Failed to initialize webhooks for Discord channel %s", e, channelID);
             }
         }
     }

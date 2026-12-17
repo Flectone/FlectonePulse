@@ -51,7 +51,7 @@ public class TelegramSender {
         String chatId = telegramChatIdExtractor.extract(message);
         SendMessage.SendMessageBuilder<?, ?> sendMessage = SendMessage
                 .builder()
-                .chatId(chatId)
+                .chatId(String.valueOf(message.getChatId()))
                 .disableNotification(telegramModule.config().disableNotification())
                 .protectContent(telegramModule.config().protectContent())
                 .text(Strings.CS.replace(text, "<id>", chatId));
@@ -85,16 +85,34 @@ public class TelegramSender {
         if (StringUtils.isEmpty(message)) return;
 
         for (String chat : channels) {
+            String chatId = chat;
+            Integer threadId = null;
+
+            if (chat.contains("_")) {
+                String[] ids = chat.split("_", 2);
+                if (ids.length != 2 || ids[0].isEmpty()) {
+                    fLogger.warning("Invalid Telegram chat id: %s", chat);
+                    continue;
+                }
+
+                try {
+                    threadId = Integer.parseInt(ids[1]);
+                } catch (NumberFormatException e) {
+                    fLogger.warning("Invalid Telegram thread id in %s", e, chat);
+                    continue;
+                }
+
+                chatId = ids[0];
+            }
 
             SendMessage.SendMessageBuilder<?, ?> sendMessageBuilder = SendMessage.builder()
-                    .chatId(chat)
+                    .chatId(chatId)
                     .disableNotification(telegramModule.config().disableNotification())
                     .protectContent(telegramModule.config().protectContent())
                     .text(message);
 
-            if (chat.contains("_")) {
-                sendMessageBuilder
-                        .messageThreadId(Integer.parseInt(chat.split("_")[1]));
+            if (threadId != null) {
+                sendMessageBuilder.messageThreadId(threadId);
             }
 
             SendMessage sendMessage = sendMessageBuilder.build();

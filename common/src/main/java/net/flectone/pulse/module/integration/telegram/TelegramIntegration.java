@@ -16,7 +16,6 @@ import net.flectone.pulse.module.integration.telegram.provider.TelegramClientPro
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.util.LazyInstance;
-import org.apache.commons.lang3.math.NumberUtils;
 import org.jspecify.annotations.NonNull;
 import org.telegram.telegrambots.meta.api.methods.botapimethods.BotApiMethod;
 import org.telegram.telegrambots.meta.api.methods.forum.EditForumTopic;
@@ -116,14 +115,20 @@ public class TelegramIntegration implements FIntegration {
 
                 String chatId = entry.getKey();
                 if (chatId.contains("_")) {
-                    String[] ids = chatId.split("_");
+                    String[] ids = chatId.split("_", 2);
                     if (ids.length != 2) continue;
-                    if (!NumberUtils.isParsable(ids[0])) continue;
-                    if (!NumberUtils.isParsable(ids[1])) continue;
+
+                    int threadId;
+                    try {
+                        Long.parseLong(ids[0]);
+                        threadId = Integer.parseInt(ids[1]);
+                    } catch (NumberFormatException _) {
+                        continue;
+                    }
 
                     botApiMethod = EditForumTopic.builder()
                             .chatId(ids[0])
-                            .messageThreadId(Integer.parseInt(ids[1]))
+                            .messageThreadId(threadId)
                             .name(getNewChatName(entry.getValue()))
                             .build();
                 } else {

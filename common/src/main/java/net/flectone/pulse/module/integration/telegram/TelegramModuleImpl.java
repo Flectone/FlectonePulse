@@ -143,9 +143,9 @@ public class TelegramModuleImpl implements TelegramModule {
         // create formatter
         UnaryOperator<String> integrationFormat = integrationFormatter.createFormat(integrationMessageFormat, messageContext);
 
-        // send to discord
+        // send to telegram
         for (String specificMessageName : messageNames) {
-            telegramSender.get().sendMessage(sender, specificMessageName.toUpperCase(), integrationFormat);
+            telegramSender.get().sendMessage(sender, specificMessageName, integrationFormat);
         }
     }
 

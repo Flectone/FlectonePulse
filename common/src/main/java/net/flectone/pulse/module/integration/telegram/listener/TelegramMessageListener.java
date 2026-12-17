@@ -53,7 +53,7 @@ public class TelegramMessageListener implements TelegramEventListener {
             if (telegramModule.localization(FPlayer.UNKNOWN).infoChannel().containsKey(chatId)) {
                 try {
                     telegramClient.executeMethod(DeleteMessage.builder()
-                            .chatId(chatId)
+                            .chatId(String.valueOf(message.getChatId()))
                             .messageId(message.getMessageId())
                             .build()
                     );
@@ -83,9 +83,14 @@ public class TelegramMessageListener implements TelegramEventListener {
         Pair<String, String> reply = null;
         if (isRealReply(message)) {
             Message replied = message.getReplyToMessage();
+            boolean isRepliedAnonymousAdmin = replied.getSenderChat() != null;
             User user = replied.getFrom();
-            if (user != null) {
-                reply = Pair.of(isAnonymousAdmin ? chat : user.getUserName(), replied.getText());
+            if (isRepliedAnonymousAdmin || user != null) {
+                String replyUser = isRepliedAnonymousAdmin
+                        ? chat
+                        : StringUtils.defaultString(user.getUserName(), StringUtils.defaultString(user.getFirstName()));
+                String replyText = replied.getText() != null ? replied.getText() : StringUtils.defaultString(replied.getCaption());
+                reply = Pair.of(replyUser, replyText);
             }
         }
 
