@@ -142,18 +142,6 @@ public class FabricPlaceholderAPIIntegration implements FIntegration, PulseListe
             return PlaceholderResult.value(fTarget.isPresent() ? fTarget.get().name() : "");
         });
 
-        fabricPlaceholderAPIAdapter.registerCommon("online", (context, argument) -> {
-            if (!context.hasPlayer()) return PlaceholderResult.invalid();
-
-            FPlayer fPlayer = fPlayerService.getFPlayer(context.player().getUUID());
-
-            OnlineModule onlineModuleInstance = onlineModule.get();
-            String timeValue = onlineModuleInstance.parseTimeValue(fPlayer, fPlayer, argument);
-            if (StringUtils.isEmpty(timeValue)) return PlaceholderResult.value("");
-
-            return PlaceholderResult.value(timeValue);
-        });
-
         fabricPlaceholderAPIAdapter.registerCommon("maintenance", (_, argument) ->
                 PlaceholderResult.value(moderationService.get().getValid(fPlayerService.getConsole(), Moderation.Type.MAINTENANCE, argument, 1, 0).isEmpty() ? "no" : "yes")
         );
@@ -161,7 +149,7 @@ public class FabricPlaceholderAPIIntegration implements FIntegration, PulseListe
         fabricPlaceholderAPIAdapter.registerCommon("condition", (context, argument) -> {
             if (!context.hasPlayer()) return PlaceholderResult.invalid();
 
-            return PlaceholderResult.value(conditionModule.get().getConditionValue(argument, fPlayerService.getFPlayer(context.player().getUUID())));
+            return PlaceholderResult.value(StringUtils.defaultString(conditionModule.get().getConditionValue(argument, fPlayerService.getFPlayer(context.player().getUUID()))));
         });
 
         fabricPlaceholderAPIAdapter.registerCommon("fcolor", (context, argument) ->
@@ -204,7 +192,7 @@ public class FabricPlaceholderAPIIntegration implements FIntegration, PulseListe
             if (!context.hasPlayer()) return PlaceholderResult.invalid();
 
             FPlayer fPlayer = fPlayerService.getFPlayer(context.player().getUUID());
-            return PlaceholderResult.value(fPlayer.ip());
+            return PlaceholderResult.value(StringUtils.defaultString(fPlayer.ip()));
         });
 
         fabricPlaceholderAPIAdapter.registerCommon("ping", (context, _) -> {
@@ -214,14 +202,26 @@ public class FabricPlaceholderAPIIntegration implements FIntegration, PulseListe
             return PlaceholderResult.value(String.valueOf(platformPlayerAdapter.getPing(fPlayer)));
         });
 
-        fabricPlaceholderAPIAdapter.registerServer("online", (_, _) ->
-                PlaceholderResult.value(String.valueOf(platformServerAdapter.getOnlinePlayerCount()))
-        );
+        fabricPlaceholderAPIAdapter.registerServer("online", (context, argument) -> {
+            if (StringUtils.isEmpty(argument)) {
+                return PlaceholderResult.value(String.valueOf(platformServerAdapter.getOnlinePlayerCount()));
+            }
 
-        fabricPlaceholderAPIAdapter.registerServer("tps", (context, _) -> {
             if (!context.hasPlayer()) return PlaceholderResult.invalid();
 
             FPlayer fPlayer = fPlayerService.getFPlayer(context.player().getUUID());
+
+            OnlineModule onlineModuleInstance = onlineModule.get();
+            String timeValue = onlineModuleInstance.parseTimeValue(fPlayer, fPlayer, argument);
+            if (StringUtils.isEmpty(timeValue)) return PlaceholderResult.value("");
+
+            return PlaceholderResult.value(timeValue);
+        });
+
+        fabricPlaceholderAPIAdapter.registerServer("tps", (context, _) -> {
+            FPlayer fPlayer = context.hasPlayer()
+                    ? fPlayerService.getFPlayer(context.player().getUUID())
+                    : fPlayerService.getConsole();
             return PlaceholderResult.value(platformServerAdapter.getTPS(fPlayer));
         });
 
@@ -241,6 +241,6 @@ public class FabricPlaceholderAPIIntegration implements FIntegration, PulseListe
         }
 
         int colorNumber = Integer.parseInt(argument);
-        return PlaceholderResult.value(colorsMap.get(colorNumber));
+        return PlaceholderResult.value(StringUtils.defaultString(colorsMap.get(colorNumber)));
     }
 }

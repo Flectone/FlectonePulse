@@ -8,14 +8,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class FabricPermissionRegistry implements PermissionRegistry {
 
-    private final Map<String, Permission.Type> permissions = new HashMap<>();
+    private final Map<String, Permission.Type> permissions = new ConcurrentHashMap<>();
 
     @Override
     public void register(String name, Permission.Type type) {

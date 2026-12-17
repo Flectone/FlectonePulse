@@ -75,7 +75,7 @@ public class FabricServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = fabricFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command));
+        minecraftServer.execute(() -> fabricVersionAdapter.performCommand(minecraftServer, minecraftServer.createCommandSourceStack(), command));
     }
 
     @Override
@@ -87,7 +87,7 @@ public class FabricServerAdapter implements PlatformServerAdapter {
             ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
             if (player == null) return;
 
-            minecraftServer.getCommands().performPrefixedCommand(fabricVersionAdapter.createCommandSourceStack(player), command);
+            fabricVersionAdapter.performCommand(minecraftServer, fabricVersionAdapter.createCommandSourceStack(player), command);
         });
     }
 

@@ -194,6 +194,11 @@ public class FabricVersionAdapterV_1_14 implements FabricVersionAdapter {
     }
 
     @Override
+    public void performCommand(MinecraftServer server, CommandSourceStack source, String command) {
+        server.getCommands().performCommand(source, command);
+    }
+
+    @Override
     public void sendSystemMessage(ServerPlayer player, Component component) {
         player.sendMessage(component);
     }

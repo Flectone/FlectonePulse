@@ -75,6 +75,8 @@ public interface FabricVersionAdapter {
 
     CommandSourceStack createCommandSourceStack(ServerPlayer player);
 
+    void performCommand(MinecraftServer server, CommandSourceStack source, String command);
+
     void sendSystemMessage(ServerPlayer player, Component component);
 
     void registerCommands(Consumer<CommandDispatcher<CommandSourceStack>> consumer);

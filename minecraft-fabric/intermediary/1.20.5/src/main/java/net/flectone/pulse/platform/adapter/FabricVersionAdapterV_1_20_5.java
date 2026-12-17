@@ -8,6 +8,7 @@ import lombok.SneakyThrows;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.flectone.pulse.resolver.ReflectionResolver;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
@@ -79,6 +80,11 @@ public class FabricVersionAdapterV_1_20_5 extends FabricVersionAdapterV_1_20_2 {
     @Override
     public void writeItemStack(ByteBuf byteBuf, ItemStack itemStack, MinecraftServer minecraftServer) {
         ItemStack.OPTIONAL_STREAM_CODEC.encode(new RegistryFriendlyByteBuf(byteBuf, minecraftServer.registryAccess()), itemStack);
+    }
+
+    @Override
+    public void performCommand(MinecraftServer server, CommandSourceStack source, String command) {
+        server.getCommands().performPrefixedCommand(source, command);
     }
 
     @Override

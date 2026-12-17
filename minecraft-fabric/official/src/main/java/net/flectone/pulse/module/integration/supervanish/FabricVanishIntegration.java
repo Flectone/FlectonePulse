@@ -24,6 +24,8 @@ public class FabricVanishIntegration implements FIntegration {
     private final FabricFlectonePulse fabricFlectonePulse;
     @Getter private final FLogger fLogger;
 
+    private volatile boolean hooked;
+
     @Inject
     public FabricVanishIntegration(FileFacade fileFacade,
                                    FabricFlectonePulse fabricFlectonePulse,
@@ -36,6 +38,8 @@ public class FabricVanishIntegration implements FIntegration {
         this.fLogger = fLogger;
 
         VanishEvents.VANISH_EVENT.register((player, vanish) -> {
+            if (!hooked) return;
+
             FPlayer fPlayer = fPlayerService.getFPlayer(player.getUUID());
 
             if (vanish) {
@@ -75,6 +79,18 @@ public class FabricVanishIntegration implements FIntegration {
     @Override
     public String getIntegrationName() {
         return "Vanish";
+    }
+
+    @Override
+    public void hook() {
+        hooked = true;
+        logHook();
+    }
+
+    @Override
+    public void unhook() {
+        hooked = false;
+        logUnhook();
     }
 
     public boolean isVanished(FEntity sender) {

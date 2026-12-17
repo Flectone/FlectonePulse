@@ -5,16 +5,50 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import io.netty.channel.Channel;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.util.UUID;
 
 @Singleton
 public class FabricVersionAdapterV_1_20_2 extends FabricVersionAdapterV_1_19_4 {
+
+    private volatile @Nullable Method performPrefixedCommandMethod;
+
+    @Override
+    public void performCommand(MinecraftServer server, CommandSourceStack source, String command) {
+        Method method = performPrefixedCommandMethod;
+        if (method == null) {
+            try {
+                super.performCommand(server, source, command);
+                return;
+            } catch (NoSuchMethodError _) {
+                for (Method candidate : Commands.class.getMethods()) {
+                    Class<?>[] params = candidate.getParameterTypes();
+                    if (params.length == 2 && params[0] == CommandSourceStack.class && params[1] == String.class) {
+                        method = candidate;
+                        performPrefixedCommandMethod = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (method != null) {
+            try {
+                method.invoke(server.getCommands(), source, command);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Failed to execute command", e);
+            }
+        }
+    }
 
     @Override
     public Channel getChannel(ServerPlayer player) {

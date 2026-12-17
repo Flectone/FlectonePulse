@@ -74,7 +74,7 @@ public class FabricFlectonePulse implements FlectonePulse {
         try {
             libraryResolver.loadLibraries();
         } catch (RuntimeException e) {
-            if (e.getMessage().contains("Failed to download library")) {
+            if (e.getMessage() != null && e.getMessage().contains("Failed to download library")) {
                 fLogger.log(LogLevel.ERROR, "\n\n====================\n A problem occurred while downloading the libraries, perhaps you do not have access to repository. \n Try downloading the libraries manually from https://flectone.net/files/r/FlectonePulse-libraries.zip and extract them into FlectonePulse folder \n====================\n");
             }
 
@@ -152,15 +152,31 @@ public class FabricFlectonePulse implements FlectonePulse {
     public void hook(HookType type, Object... args) {
         try {
             switch (type) {
-                case CONFIGURE_SERIALIZATION -> packetEventsAdapter.configureSerialization((ChannelPipeline) args[0], (PacketFlow) args[1]);
-                case SETUP_COMPRESSION -> packetEventsAdapter.setupCompression((ChannelPipeline) args[0]);
-                case PRE_NEW_PLAYER_PLACE -> packetEventsAdapter.preNewPlayerPlace((Channel) args[0], (ServerPlayer) args[1]);
+                case CONFIGURE_SERIALIZATION -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.configureSerialization((ChannelPipeline) args[0], (PacketFlow) args[1]);
+                }
+                case SETUP_COMPRESSION -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.setupCompression((ChannelPipeline) args[0]);
+                }
+                case PRE_NEW_PLAYER_PLACE -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.preNewPlayerPlace((Channel) args[0], (ServerPlayer) args[1]);
+                }
                 case ON_PLAYER_PRE_LOGIN -> getPlayerLoginListener().onPreLogin((ServerLoginPacketListenerImpl) args[0]);
-                case ON_PLAYER_LOGIN -> packetEventsAdapter.onPlayerLogin((ServerPlayer) args[0]);
-                case POST_RESPAWN -> packetEventsAdapter.postRespawn((ServerPlayer) args[0]);
-                case INIT_PACKET_ADAPTER -> packetEventsAdapter.init();
-                case TERMINATE_FAILED_PACKET_ADAPTER -> packetEventsAdapter.terminateFailed();
-                case TERMINATE_PACKET_ADAPTER -> packetEventsAdapter.terminate();
+                case ON_PLAYER_LOGIN -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.onPlayerLogin((ServerPlayer) args[0]);
+                }
+                case POST_RESPAWN -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.postRespawn((ServerPlayer) args[0]);
+                }
+                case INIT_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.init();
+                }
+                case TERMINATE_FAILED_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminateFailed();
+                }
+                case TERMINATE_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminate();
+                }
                 case CLOSE_UIS -> {
                     injector.getInstance(MinecraftInventoryController.class).closeAll();
                     injector.getInstance(MinecraftDialogController.class).closeAll();
