@@ -1,10 +1,13 @@
 package net.flectone.pulse.listener.player;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.mojang.authlib.GameProfile;
 import lombok.RequiredArgsConstructor;
+import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.platform.adapter.NeoForgeVersionAdapter;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.serializer.NeoForgeComponentSerializer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
@@ -16,11 +19,14 @@ import java.util.UUID;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class NeoForgePlayerLoginListener {
 
+    private final FileFacade fileFacade;
+    private final MinecraftPacketProvider packetProvider;
     private final PlayerPreLoginProcessor playerPreLoginProcessor;
     private final NeoForgeComponentSerializer componentSerializer;
     private final NeoForgeVersionAdapter neoForgeVersionAdapter;
 
     public void onPreLogin(RegisterConfigurationTasksEvent event) {
+        if (fileFacade.config().internal().usePacketLoginListener() && packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20_2)) return;
         if (!(event.getListener() instanceof ServerConfigurationPacketListenerImpl packetListener)) {
             return;
         }
