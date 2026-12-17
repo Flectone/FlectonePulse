@@ -220,7 +220,7 @@ subprojects {
         relocate("io.leangen.geantyref", "${relocated_pattern}.geantyref")
         relocate("org.mineskin", "${relocated_pattern}.mineskin")
 
-        if (project.name != "minecraft-paper") {
+        if (project.name != "minecraft-paper" && project.path != ":minecraft-common:miniplaceholders") {
             relocate("net.kyori", "${relocated_pattern}")
             relocate("com.google.gson", "${relocated_pattern}.gson")
         }

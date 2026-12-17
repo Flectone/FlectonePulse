@@ -38,6 +38,7 @@ public class FabricIntegrationModule extends MinecraftIntegrationModule {
     private final LazyInstance<PlatformServerAdapter> platformServerAdapter;
     private final LazyInstance<FabricVanishModule> vanishModule;
     private final ReflectionResolver reflectionResolver;
+    private final FLogger fLogger;
 
     @Inject
     public FabricIntegrationModule(FileFacade fileManager,
@@ -61,6 +62,7 @@ public class FabricIntegrationModule extends MinecraftIntegrationModule {
         this.platformServerAdapter = platformServerAdapter;
         this.vanishModule = vanishModule;
         this.reflectionResolver = reflectionResolver;
+        this.fLogger = fLogger;
     }
 
     @Override
@@ -73,7 +75,11 @@ public class FabricIntegrationModule extends MinecraftIntegrationModule {
         }
 
         if (platformServerAdapterInstance.hasProject("MiniPlaceholders")) {
-            builder.add(FabricMiniPlaceholdersModule.class);
+            if (reflectionResolver.hasClass("io.github.miniplaceholders.api.types.RelationalAudience") && reflectionResolver.hasClass("net.", "kyori.adventure.text.minimessage.MiniMessage")) {
+                builder.add(FabricMiniPlaceholdersModule.class);
+            } else {
+                fLogger.warning("Update MiniPlaceholders to 3.0+");
+            }
         }
 
         if (platformServerAdapterInstance.hasProject("placeholder-api") && reflectionResolver.hasClass("eu.pb4.placeholders.api.PlaceholderContext")) {

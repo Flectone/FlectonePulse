@@ -9,11 +9,13 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.BuildConfig;
 import net.flectone.pulse.annotation.Pulse;
+import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.listener.PulseListener;
 import net.flectone.pulse.logging.FLogger;
+import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.Event;
 import net.flectone.pulse.model.event.message.MessageFormattingEvent;
@@ -35,6 +37,7 @@ import net.flectone.pulse.service.ModerationService;
 import net.flectone.pulse.service.SocialService;
 import net.flectone.pulse.util.LazyInstance;
 import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.Tag;
@@ -48,7 +51,7 @@ import java.util.regex.Pattern;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
-public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseListener {
+public class MinecraftMiniPlaceholdersIntegration implements FIntegration, PulseListener {
 
     private final Pattern bracesPattern = Pattern.compile("\\{([^}]*)}");
 
@@ -91,6 +94,8 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
             logHook();
         } catch (Exception e) {
             logHookFailed(e);
+        } catch (Throwable t) {
+            fLogger.warning("[-] Failed to load integration: %s", t, getIntegrationName());
         }
     }
 
@@ -102,7 +107,7 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
             }
 
             logUnhook();
-        } catch (Exception _) {
+        } catch (Throwable _) {
             // ignore
         }
     }
@@ -113,10 +118,21 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
         resolvers.add(MiniPlaceholders.globalPlaceholders());
 
         MessageContext messageContext = event.context();
-        Audience sender = getAudienceOrDefault(messageContext.sender().uuid(), null);
+        FEntity fSender = messageContext.sender();
+        FEntity fReceiver = messageContext.receiver();
+
+        // switch parsing
+        if (!messageContext.isFlag(MessageFlag.PLACEHOLDER_CONTEXT_SENDER)) {
+            FEntity tempFPlayer = fSender;
+            fSender = fReceiver;
+            fReceiver = tempFPlayer;
+        }
+
+        Audience sender = getAudienceOrDefault(fSender.uuid(), null);
         Audience receiver = null;
+
         if (sender != null) {
-            receiver = getAudienceOrDefault(messageContext.receiver().uuid(), sender);
+            receiver = getAudienceOrDefault(fReceiver.uuid(), sender);
 
             resolvers.add(MiniPlaceholders.audiencePlaceholders());
             resolvers.add(MiniPlaceholders.relationalPlaceholders());
@@ -129,8 +145,13 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
     }
 
     private Audience getAudienceOrDefault(UUID uuid, Audience defaultAudience) {
-        Audience audience = (Audience) platformPlayerAdapter.convertToPlatformPlayer(uuid);
-        return audience == null ? defaultAudience : audience;
+        return platformPlayerAdapter.convertToPlatformPlayer(uuid) instanceof Audience audience ? audience : defaultAudience;
+    }
+
+    private FPlayer getFPlayer(Audience player) {
+        return player.get(Identity.UUID)
+                .map(fPlayerService::getFPlayer)
+                .orElseGet(() -> fPlayerService.getFPlayer(player));
     }
 
     private String replaceMiniPlaceholders(String text, TagResolver[] resolvers, Audience sender, Audience receiver) {
@@ -160,25 +181,24 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
                 .author(BuildConfig.PROJECT_AUTHOR)
                 // ignore required type error
                 .audiencePlaceholder("mute_suffix", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return Tag.preProcessParsed(muteModule.get().getMuteSuffix(fPlayer, fPlayer));
                 })
                 .audiencePlaceholder("afk_duration", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return Tag.preProcessParsed(String.valueOf(afkModule.get().getAfkDuration(fPlayer)));
                 })
                 .audiencePlaceholder("afk_duration_formatted", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return Tag.preProcessParsed(afkModule.get().getAfkDurationFormatted(fPlayer, fPlayer));
                 })
                 .audiencePlaceholder("toponline", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
-                    ToponlineModule toponlineModuleInstance = toponlineModule.get();
-                    Optional<FPlayer> fTarget = toponlineModuleInstance.getPlayerByPosition(queue.pop().value());
-                    if (fTarget.isEmpty()) return MessagePipeline.ReplacementTag.emptyTag();
+                    Optional<FPlayer> fTarget = toponlineModule.get().getPlayerByPosition(queue.pop().value());
+                    if (fTarget.isEmpty()) return Tag.selfClosingInserting(Component.empty());
 
                     String json = messagePipeline.buildJson(MessageContext.builder()
                             .module(ModuleName.INTEGRATION_MINIPLACEHOLDERS)
@@ -192,10 +212,9 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
                 .audiencePlaceholder("online", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
-                    OnlineModule onlineModuleInstance = onlineModule.get();
-                    String timeValue = onlineModuleInstance.parseTimeValue(fPlayer, fPlayer, queue.pop().value());
+                    String timeValue = onlineModule.get().parseTimeValue(fPlayer, fPlayer, queue.pop().value());
                     if (StringUtils.isEmpty(timeValue)) return null;
 
                     return Tag.preProcessParsed(timeValue);
@@ -212,31 +231,31 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
                 .audiencePlaceholder("condition", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return Tag.preProcessParsed(StringUtils.defaultString(conditionModule.get().getConditionValue(queue.pop().value(), fPlayer)));
                 })
                 .audiencePlaceholder("fcolor", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return fColorPlaceholder(fPlayer, queue.pop().value(), FColor.Type.SEE, FColor.Type.OUT);
                 })
                 .audiencePlaceholder("fcolor_out", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return fColorPlaceholder(fPlayer, queue.pop().value(), FColor.Type.OUT);
                 })
                 .audiencePlaceholder("fcolor_see", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
                     return fColorPlaceholder(fPlayer, queue.pop().value(), FColor.Type.SEE);
                 })
                 .audiencePlaceholder("setting", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
                     String argument = queue.pop().value();
                     SettingText settingText = SettingText.fromString(argument);
@@ -250,35 +269,35 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
                     return Tag.preProcessParsed(socialService.isSetting(fPlayer, argument.toUpperCase()) ? "yes" : "no");
                 })
                 .audiencePlaceholder("player", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
                     return Tag.preProcessParsed(fPlayer.name());
                 })
                 .audiencePlaceholder("ip", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
                     return Tag.preProcessParsed(StringUtils.defaultString(fPlayer.ip()));
                 })
                 .audiencePlaceholder("ping", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
+                    FPlayer fPlayer = getFPlayer(player);
 
                     return Tag.preProcessParsed(String.valueOf(platformPlayerAdapter.getPing(fPlayer)));
-                })
-                .audiencePlaceholder("tps", (player, _, _) -> {
-                    FPlayer fPlayer = fPlayerService.getFPlayer(player);
-
-                    return Tag.preProcessParsed(platformServerAdapter.getTPS(fPlayer));
                 })
                 .audiencePlaceholder("format", (player, queue, _) -> {
                     if (!queue.hasNext()) return Tag.selfClosingInserting(Component.empty());
 
                     String json = messagePipeline.buildJson(MessageContext.builder()
                             .module(ModuleName.INTEGRATION_MINIPLACEHOLDERS)
-                            .sender(fPlayerService.getFPlayer(player))
+                            .sender(getFPlayer(player))
                             .message(queue.pop().value())
                             .build()
                     );
                     return Tag.selfClosingInserting(GsonComponentSerializer.gson().deserialize(json));
+                })
+                .audiencePlaceholder("tps", (player, _, _) -> {
+                    FPlayer fPlayer = getFPlayer(player);
+
+                    return Tag.preProcessParsed(platformServerAdapter.getTPS(fPlayer));
                 })
                 .globalPlaceholder("online", (_, _) ->
                         Tag.preProcessParsed(String.valueOf(platformServerAdapter.getOnlinePlayerCount()))
@@ -287,8 +306,8 @@ public class FabricMiniPlaceholdersIntegration implements FIntegration, PulseLis
     }
 
     private Tag fColorPlaceholder(FPlayer fPlayer, String argument, FColor.Type... types) {
-        if (argument == null) return MessagePipeline.ReplacementTag.emptyTag();
-        if (!StringUtils.isNumeric(argument)) return MessagePipeline.ReplacementTag.emptyTag();
+        if (argument == null) return Tag.selfClosingInserting(Component.empty());
+        if (!StringUtils.isNumeric(argument)) return Tag.selfClosingInserting(Component.empty());
 
         Map<Integer, String> colorsMap = new HashMap<>(fileFacade.message().format().fcolor().defaultColors());
         for (FColor.Type type : types) {

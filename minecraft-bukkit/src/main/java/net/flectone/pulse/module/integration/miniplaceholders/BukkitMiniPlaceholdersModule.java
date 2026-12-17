@@ -3,6 +3,7 @@ package net.flectone.pulse.module.integration.miniplaceholders;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import net.flectone.pulse.checker.PermissionChecker;
 import net.flectone.pulse.config.Integration;
 import net.flectone.pulse.config.Permission;
 import net.flectone.pulse.config.setting.PermissionSetting;
@@ -26,9 +27,10 @@ import java.util.Set;
 public class BukkitMiniPlaceholdersModule implements ModuleSimple {
 
     private final FileFacade fileFacade;
-    private final PaperMiniPlaceholdersIntegration miniPlaceholdersIntegration;
+    private final MinecraftMiniPlaceholdersIntegration miniPlaceholdersIntegration;
     private final ListenerRegistry listenerRegistry;
     private final ModuleController moduleController;
+    private final PermissionChecker permissionChecker;
 
     @Override
     public void onEnable() {
@@ -40,7 +42,7 @@ public class BukkitMiniPlaceholdersModule implements ModuleSimple {
             MessageContext messageContext = messageFormattingEvent.context();
             FEntity sender = messageContext.sender();
             if (moduleController.isDisabledFor(this, sender)) return event;
-            if (messageContext.isFlag(MessageFlag.PLAYER_MESSAGE)) return event;
+            if (messageContext.isFlag(MessageFlag.PLAYER_MESSAGE) && !permissionChecker.check(sender, permission().use())) return event;
 
             return miniPlaceholdersIntegration.onMessageFormattingEvent(messageFormattingEvent);
         });

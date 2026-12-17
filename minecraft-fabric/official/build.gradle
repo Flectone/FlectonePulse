@@ -14,6 +14,7 @@ dependencies {
 
 	compileOnly project(":common")
 	compileOnly project(":minecraft-common")
+	compileOnly project(":minecraft-common:miniplaceholders")
 
 	compileOnly project(":api")
 	compileOnly project(":minecraft-fabric:official:loader")
@@ -35,7 +36,6 @@ dependencies {
 	// integrations
 	compileOnly "eu.pb4:placeholder-api:$text_placeholder_api_version"
 	compileOnly "maven.modrinth:vanish:$vanish_version"
-	compileOnly "io.github.miniplaceholders:miniplaceholders-api:$miniplaceholders_api_version"
 }
 
 shadowJar {
@@ -49,6 +49,9 @@ tasks.register("jarInJarContent", Jar) {
 
 	from { zipTree(tasks.named("shadeDowngradedApi").get().archiveFile) }
 	dependsOn("shadeDowngradedApi")
+
+	from { zipTree(project(":minecraft-common:miniplaceholders").tasks.named("shadeDowngradedApi").get().archiveFile) }
+	dependsOn(":minecraft-common:miniplaceholders:shadeDowngradedApi")
 
 	versions.each { version ->
 		from { zipTree(project(":minecraft-fabric:official:${version}").tasks.named("shadeDowngradedApi").get().archiveFile) }

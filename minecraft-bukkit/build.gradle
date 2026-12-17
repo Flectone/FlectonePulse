@@ -5,6 +5,7 @@ dependencies {
     compileOnly project(":common")
     compileOnly project(":minecraft-bukkit:loader")
     compileOnly project(":minecraft-paper")
+    compileOnly project(":minecraft-common:miniplaceholders")
 
     compileOnly libraries.platform
     compileOnly libraries.adventure
@@ -43,11 +44,13 @@ tasks.register("jarInJarContent", Jar) {
 
     from { zipTree(project(":minecraft-bukkit").tasks.named("shadeDowngradedApi").get().archiveFile) }
     from { zipTree(project(":minecraft-paper").tasks.named("shadeDowngradedApi").get().archiveFile) }
+    from { zipTree(project(":minecraft-common:miniplaceholders").tasks.named("shadeDowngradedApi").get().archiveFile) }
     from { zipTree(project(":minecraft-velocity").tasks.named("shadeDowngradedApi").get().archiveFile) }
     from { zipTree(project(":minecraft-bungeecord").tasks.named("shadeDowngradedApi").get().archiveFile) }
 
     dependsOn(":minecraft-bukkit:shadeDowngradedApi")
     dependsOn(":minecraft-paper:shadeDowngradedApi")
+    dependsOn(":minecraft-common:miniplaceholders:shadeDowngradedApi")
     dependsOn(":minecraft-velocity:shadeDowngradedApi")
     dependsOn(":minecraft-bungeecord:shadeDowngradedApi")
 }

@@ -164,7 +164,11 @@ public class BukkitIntegrationModule extends MinecraftIntegrationModule {
         }
 
         if (platformServerAdapterInstance.hasProject("MiniPlaceholders")) {
-            builder.add(BukkitMiniPlaceholdersModule.class);
+            if (reflectionResolver.hasClass("io.github.miniplaceholders.api.types.RelationalAudience") && reflectionResolver.hasClass("net.", "kyori.adventure.text.minimessage.MiniMessage")) {
+                builder.add(BukkitMiniPlaceholdersModule.class);
+            } else {
+                fLogger.warning("Update MiniPlaceholders to 3.0+");
+            }
         }
 
         if (platformServerAdapterInstance.hasProject("MOTD")) {

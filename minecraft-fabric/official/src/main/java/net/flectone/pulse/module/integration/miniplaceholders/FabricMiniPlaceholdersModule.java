@@ -28,7 +28,7 @@ import java.util.Set;
 public class FabricMiniPlaceholdersModule implements ModuleSimple {
 
     private final FileFacade fileFacade;
-    private final FabricMiniPlaceholdersIntegration miniPlaceholdersIntegration;
+    private final MinecraftMiniPlaceholdersIntegration miniPlaceholdersIntegration;
     private final ListenerRegistry listenerRegistry;
     private final ModuleController moduleController;
     private final PermissionChecker permissionChecker;

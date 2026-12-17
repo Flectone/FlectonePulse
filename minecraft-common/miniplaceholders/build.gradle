@@ -1,0 +1,10 @@
+dependencies {
+    compileOnly project(":api")
+    compileOnly project(":common")
+    compileOnly project(":minecraft-common")
+
+    compileOnly libraries.platform
+    compileOnly libraries.adventure
+
+    compileOnly "io.github.miniplaceholders:miniplaceholders-api:$miniplaceholders_api_version"
+}
