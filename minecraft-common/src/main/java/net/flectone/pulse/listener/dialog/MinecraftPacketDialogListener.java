@@ -3,6 +3,7 @@ package net.flectone.pulse.listener.dialog;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
+import com.github.retrooper.packetevents.event.UserDisconnectEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCustomClickAction;
@@ -26,18 +27,29 @@ public class MinecraftPacketDialogListener implements PacketListener {
 
     @Override
     public void onPacketReceive(PacketReceiveEvent event) {
-        if (event.getPacketType() == PacketType.Play.Client.CUSTOM_CLICK_ACTION) {
-            User user = event.getUser();
+        if (event.getPacketType() != PacketType.Play.Client.CUSTOM_CLICK_ACTION) return;
 
-            // close dialog for spam user
-            if (isSpam(user.getUUID())) return;
+        User user = event.getUser();
+        if (user == null || user.getUUID() == null) return;
 
-            WrapperPlayClientCustomClickAction wrapper = new WrapperPlayClientCustomClickAction(event);
+        UUID uuid = user.getUUID();
+        if (dialogController.get(uuid) == null) return;
 
-            String key = wrapper.getId().getKey();
+        // close dialog for spam user
+        if (isSpam(uuid)) return;
 
-            dialogController.process(user.getUUID(), key, wrapper.getPayload());
-        }
+        WrapperPlayClientCustomClickAction wrapper = new WrapperPlayClientCustomClickAction(event);
+        String key = wrapper.getId().getKey();
+
+        dialogController.process(uuid, key, wrapper.getPayload());
+    }
+
+    @Override
+    public void onUserDisconnect(UserDisconnectEvent event) {
+        User user = event.getUser();
+        if (user == null || user.getUUID() == null) return;
+
+        dialogController.close(user.getUUID());
     }
 
     public boolean isSpam(UUID uuid) {

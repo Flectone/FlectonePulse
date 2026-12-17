@@ -14,6 +14,7 @@ import net.flectone.pulse.model.inventory.MinecraftDialog;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,16 +30,17 @@ public class MinecraftDialogController {
     private final MinecraftPacketSender packetSender;
     private final TaskScheduler taskScheduler;
 
-    public MinecraftDialog get(UUID uuid) {
-        return dialogMap.get(uuid);
+    public MinecraftDialog get(@Nullable UUID uuid) {
+        return uuid == null ? null : dialogMap.get(uuid);
     }
 
-    public void close(UUID uuid) {
-        MinecraftDialog dialog = dialogMap.get(uuid);
+    public void close(@Nullable UUID uuid) {
+        if (uuid == null) return;
+
+        MinecraftDialog dialog = dialogMap.remove(uuid);
         if (dialog == null) return;
 
         dialog.getCloseConsumerList().forEach(closeConsumer -> closeConsumer.accept(dialog));
-        dialogMap.remove(uuid);
     }
 
     public void closeAll() {

@@ -17,7 +17,6 @@ import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,15 +34,16 @@ public class MinecraftInventoryController {
     private final TaskScheduler taskScheduler;
 
     public MinecraftInventory get(UUID uuid) {
-        return inventoryMap.get(uuid);
+        return uuid == null ? null : inventoryMap.get(uuid);
     }
 
     public void close(UUID uuid) {
-        MinecraftInventory inventory = inventoryMap.get(uuid);
+        if (uuid == null) return;
+
+        MinecraftInventory inventory = inventoryMap.remove(uuid);
         if (inventory == null) return;
 
         inventory.getCloseConsumerList().forEach(closeConsumer -> closeConsumer.accept(inventory));
-        inventoryMap.remove(uuid);
     }
 
     public void closeAll() {
@@ -70,6 +70,7 @@ public class MinecraftInventoryController {
     public void process(UUID uuid, WrapperPlayClientClickWindow wrapper) {
         taskScheduler.runAsync(() -> {
             MinecraftInventory inventory = inventoryMap.get(uuid);
+            if (inventory == null) return;
 
             MinecraftInventoryClickType clickType = getClickType(wrapper);
 
@@ -135,7 +136,7 @@ public class MinecraftInventoryController {
             case SHIFT_CLICK -> true;
             case PICKUP, PLACE -> wrapper.getSlot() >= 0 && wrapper.getSlot() <= inventory.getSize() - 1;
             case DRAG_END, PICKUP_ALL -> wrapper.getSlot() >= 0 && wrapper.getSlot() <= inventory.getSize() - 1
-                    || wrapper.getSlots().orElse(new HashMap<>()).keySet().stream().anyMatch(integer -> integer == wrapper.getSlot());
+                    || wrapper.getSlots().orElse(Map.of()).keySet().stream().anyMatch(integer -> integer == wrapper.getSlot());
             default -> false;
         };
     }
