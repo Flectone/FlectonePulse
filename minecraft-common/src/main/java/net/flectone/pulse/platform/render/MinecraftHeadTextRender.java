@@ -159,6 +159,8 @@ public class MinecraftHeadTextRender implements HeadTextRender {
     @Override
     public void removeAll() {
         holderViewerEntities.keySet().forEach(this::remove);
+        holderScales.clear();
+        platformPlayerPassengers.clear();
     }
 
     @Override
@@ -219,6 +221,7 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                         @NonNull String holderWorld,
                         @Nullable Map<Long, Component> groupCache) {
         if (FlectonePulseAPI.isDisabling()) return;
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_1_9)) return;
 
         if (!headText.visibleToSelf() && viewer.equals(holder)) return;
         if (headText.filterIgnores() && socialService.isIgnored(viewer, holder)) return;
@@ -379,9 +382,10 @@ public class MinecraftHeadTextRender implements HeadTextRender {
 
             destroy(holder, viewer, entitiesToDelete);
 
-            return existing.stream()
+            List<HolderViewerEntity> remaining = existing.stream()
                     .filter(holderViewerEntity -> !entitiesToDelete.contains(holderViewerEntity))
                     .toList();
+            return remaining.isEmpty() ? null : remaining;
         });
     }
 
@@ -517,7 +521,9 @@ public class MinecraftHeadTextRender implements HeadTextRender {
         ClientVersion clientVersion = packetUser.getClientVersion();
 
         int entityId = platformServerAdapter.generateEntityId();
-        EntityType entityType = headText.modern().enable() && clientVersion.isNewerThanOrEquals(ClientVersion.V_1_19_4)
+        EntityType entityType = headText.modern().enable()
+                && packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_19_4)
+                && clientVersion.isNewerThanOrEquals(ClientVersion.V_1_19_4)
                 ? EntityTypes.TEXT_DISPLAY
                 : EntityTypes.AREA_EFFECT_CLOUD;
         Location spawnLocation = new Location(coordinates.x(), 0, coordinates.z(), coordinates.yaw(), coordinates.pitch());
@@ -708,12 +714,10 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                 flags = text.modern().flags(!platformPlayerAdapter.isSneaking(holder));
             }
 
-            if (flags != 0x00) {
-                metadataList.add(new EntityData<>(textDisplayIndex(4), EntityDataTypes.BYTE, flags));
-            }
+            metadataList.add(new EntityData<>(textDisplayIndex(4), EntityDataTypes.BYTE, flags));
         } else {
             // headText
-            metadataList.add(new EntityData<>(2, EntityDataTypes.OPTIONAL_ADV_COMPONENT, Optional.of(component)));
+            metadataList.add(customNameData(component));
         }
 
         packetSender.send(viewer, new WrapperPlayServerEntityMetadata(entity.id(), metadataList));
@@ -761,7 +765,7 @@ public class MinecraftHeadTextRender implements HeadTextRender {
             }
         } else {
             // headText
-            metadataList.add(new EntityData<>(2, EntityDataTypes.OPTIONAL_ADV_COMPONENT, Optional.of(component)));
+            metadataList.add(customNameData(component));
 
             // visible
             metadataList.add(new EntityData<>(3, EntityDataTypes.BOOLEAN, true));
@@ -771,6 +775,14 @@ public class MinecraftHeadTextRender implements HeadTextRender {
         }
 
         packetSender.send(viewer, new WrapperPlayServerEntityMetadata(entity.id(), metadataList));
+    }
+
+    private EntityData<?> customNameData(@NonNull Component component) {
+        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_13)) {
+            return new EntityData<>(2, EntityDataTypes.OPTIONAL_ADV_COMPONENT, Optional.of(component));
+        }
+
+        return new EntityData<>(2, EntityDataTypes.STRING, componentSerializer.toLegacy(component));
     }
 
     private Vector3f translation(@NonNull HolderViewerEntity entity) {
