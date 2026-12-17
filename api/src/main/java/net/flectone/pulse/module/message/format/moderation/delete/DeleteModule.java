@@ -79,13 +79,12 @@ public interface DeleteModule extends ModuleLocalization {
     boolean remove(FEntity sender, UUID messageUUID);
 
     /**
-     * Brings a rendered message to the form it will have after passing through a packet,
-     * so it can be matched with the copy read back from the outgoing packet.
+     * Brings a rendered message to a comparable key matching the form read back from the outgoing packet.
      *
      * @param component the rendered message
-     * @return the message as the receiver's client will get it
+     * @return a value-comparable representation of the message
      */
-    Component normalize(Component component);
+    Object normalize(Component component);
 
     /**
      * Redraws a reader's chat after something was withdrawn.

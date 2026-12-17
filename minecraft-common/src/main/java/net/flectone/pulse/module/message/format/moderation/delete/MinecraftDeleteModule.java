@@ -34,13 +34,13 @@ public class MinecraftDeleteModule extends DeleteModuleImpl {
     }
 
     @Override
-    public Component normalize(Component component) {
+    public Object normalize(Component component) {
         ServerVersion serverVersion = packetProvider.getServerVersion();
         AdventureSerializer serializer = AdventureSerializer.serializer(serverVersion.toClientVersion());
 
         return serverVersion.isNewerThanOrEquals(ServerVersion.V_1_20_3)
-                ? serializer.fromNbtTag(serializer.asNbtTag(component))
-                : serializer.fromJson(serializer.asJson(component));
+                ? serializer.asNbtTag(component)
+                : serializer.asJson(component);
     }
 
 }

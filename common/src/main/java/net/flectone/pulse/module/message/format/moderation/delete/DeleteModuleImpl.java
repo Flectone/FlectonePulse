@@ -25,11 +25,13 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.apache.commons.lang3.Strings;
 
-import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 @Singleton
@@ -39,7 +41,7 @@ public class DeleteModuleImpl implements DeleteModule {
     private final Map<UUID, List<HistoryMessage>> playersHistory = new ConcurrentHashMap<>();
 
     // only for skipping FlectonePulse messages
-    private final Map<UUID, List<Component>> cachedComponents = new ConcurrentHashMap<>();
+    private final Map<UUID, Deque<Object>> cachedComponents = new ConcurrentHashMap<>();
 
     private final FileFacade fileFacade;
     private final ListenerRegistry listenerRegistry;
@@ -122,34 +124,47 @@ public class DeleteModuleImpl implements DeleteModule {
         // skip offline history
         if (!receiver.isOnline()) return;
 
+        int historyLength = config().historyLength();
+        if (historyLength <= 0) return;
+
         UUID playerUUID = receiver.uuid();
         HistoryMessage historyMessage = new HistoryMessage(messageUUID, component);
 
-        List<HistoryMessage> history = playersHistory.computeIfAbsent(playerUUID, _ -> new ArrayList<>());
-
-        if (history.size() >= config().historyLength()) {
-            history.removeFirst();
+        List<HistoryMessage> history = playersHistory.computeIfAbsent(playerUUID, _ -> new CopyOnWriteArrayList<>());
+        while (history.size() >= historyLength) {
+            try {
+                history.removeFirst();
+            } catch (NoSuchElementException | IndexOutOfBoundsException _) {
+                break;
+            }
         }
 
         history.add(historyMessage);
 
         if (needToCache) {
-            cachedComponents.computeIfAbsent(playerUUID, _ -> new CopyOnWriteArrayList<>()).add(normalize(component));
+            Deque<Object> cache = cachedComponents.computeIfAbsent(playerUUID, _ -> new ConcurrentLinkedDeque<>());
+            cache.addLast(normalize(component));
+            int maxCache = Math.max(historyLength * 2, 100);
+            while (cache.size() > maxCache) {
+                cache.pollFirst();
+            }
         }
     }
 
     @Override
     public boolean isCached(FPlayer receiver, Component component) {
-        List<Component> components = cachedComponents.get(receiver.uuid());
-        return components != null && components.contains(component);
+        Deque<Object> components = cachedComponents.get(receiver.uuid());
+        if (components == null || components.isEmpty()) return false;
+
+        return components.contains(normalize(component));
     }
 
     @Override
     public void removeCache(FPlayer receiver, Component component) {
-        List<Component> components = cachedComponents.get(receiver.uuid());
-        if (components == null) return;
+        Deque<Object> components = cachedComponents.get(receiver.uuid());
+        if (components == null || components.isEmpty()) return;
 
-        components.remove(component);
+        components.remove(normalize(component));
     }
 
     @Override
@@ -175,19 +190,18 @@ public class DeleteModuleImpl implements DeleteModule {
             if (format.isBlank()) {
                 history.removeIf(historyMessage -> historyMessage.uuid().equals(messageUUID));
             } else {
-                for (int i = 0; i < history.size(); i++) {
-                    HistoryMessage historyMessage = history.get(i);
-                    if (messageUUID.equals(historyMessage.uuid())) {
-                        Component removedComponent = messagePipeline.build(MessageContext.builder()
-                                .module(this.name())
-                                .sender(sender)
-                                .receiver(fReceiver)
-                                .message(format)
-                                .build()
-                        );
-                        history.set(i, new HistoryMessage(messageUUID, removedComponent));
-                    }
-                }
+                Component removedComponent = messagePipeline.build(MessageContext.builder()
+                        .module(this.name())
+                        .sender(sender)
+                        .receiver(fReceiver)
+                        .message(format)
+                        .build()
+                );
+
+                history.replaceAll(historyMessage -> messageUUID.equals(historyMessage.uuid())
+                        ? new HistoryMessage(messageUUID, removedComponent)
+                        : historyMessage
+                );
             }
 
             sendUpdate(receiver);
@@ -197,7 +211,7 @@ public class DeleteModuleImpl implements DeleteModule {
     }
 
     @Override
-    public Component normalize(Component component) {
+    public Object normalize(Component component) {
         return component;
     }
 
@@ -209,10 +223,8 @@ public class DeleteModuleImpl implements DeleteModule {
         FPlayer fPlayer = fPlayerService.getFPlayer(receiver);
 
         // empty messages
-        for (int i = 0; i < config().historyLength(); i++) {
-            if (i >= history.size()) {
-                messageSender.sendMessage(fPlayer, Component.newline(), true);
-            }
+        for (int i = history.size(); i < config().historyLength(); i++) {
+            messageSender.sendMessage(fPlayer, Component.newline(), true);
         }
 
         history.forEach(historyMessage ->
