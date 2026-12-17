@@ -7,14 +7,14 @@ import net.flectone.pulse.config.Permission;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class NeoForgePermissionRegistry implements PermissionRegistry {
 
-    private final Map<String, Permission.Type> permissions = new HashMap<>();
+    private final Map<String, Permission.Type> permissions = new ConcurrentHashMap<>();
 
     @Override
     public void register(String name, Permission.Type type) {

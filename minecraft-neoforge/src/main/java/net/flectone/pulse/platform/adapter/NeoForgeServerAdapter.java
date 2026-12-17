@@ -80,10 +80,12 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = neoForgeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
-        if (player == null) return;
+        minecraftServer.execute(() -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
+            if (player == null) return;
 
-        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command));
+            minecraftServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command);
+        });
     }
 
     @Override

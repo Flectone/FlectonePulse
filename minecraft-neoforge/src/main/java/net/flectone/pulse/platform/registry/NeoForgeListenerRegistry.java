@@ -59,11 +59,15 @@ public class NeoForgeListenerRegistry extends MinecraftListenerRegistry {
 
         // register connection listener
         NeoForgePlayerConnectionListener connectionListener = neoForgePlayerConnectionListener.get();
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) ->
-                connectionListener.asyncProcessJoinEvent(((ServerPlayer) event.getEntity()).connection)
-        );
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
-                connectionListener.asyncProcessQuitEvent(((ServerPlayer) event.getEntity()).connection)
-        );
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player && player.connection != null) {
+                connectionListener.asyncProcessJoinEvent(player.connection);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player && player.connection != null) {
+                connectionListener.asyncProcessQuitEvent(player.connection);
+            }
+        });
     }
 }

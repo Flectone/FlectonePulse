@@ -72,7 +72,7 @@ public class NeoForgeFlectonePulse implements FlectonePulse {
         try {
             libraryResolver.loadLibraries();
         } catch (RuntimeException e) {
-            if (e.getMessage().contains("Failed to download library")) {
+            if (e.getMessage() != null && e.getMessage().contains("Failed to download library")) {
                 fLogger.log(LogLevel.ERROR, "\n\n====================\n A problem occurred while downloading the libraries, perhaps you do not have access to repository. \n Try downloading the libraries manually from https://flectone.net/files/r/FlectonePulse-libraries.zip and extract them into FlectonePulse folder \n====================\n");
             }
 
@@ -160,13 +160,27 @@ public class NeoForgeFlectonePulse implements FlectonePulse {
     public void hook(HookType type, Object... args) {
         try {
             switch (type) {
-                case CONFIGURE_SERIALIZATION -> packetEventsAdapter.configureSerialization((ChannelPipeline) args[0], (PacketFlow) args[1]);
-                case PRE_NEW_PLAYER_PLACE -> packetEventsAdapter.preNewPlayerPlace((Connection) args[0], (ServerPlayer) args[1]);
-                case ON_PLAYER_LOGIN -> packetEventsAdapter.onPlayerLogin((Connection) args[0], (ServerPlayer) args[1]);
-                case POST_RESPAWN -> packetEventsAdapter.postRespawn((CallbackInfoReturnable<ServerPlayer>) args[0]);
-                case INIT_PACKET_ADAPTER -> packetEventsAdapter.init();
-                case TERMINATE_FAILED_PACKET_ADAPTER -> packetEventsAdapter.terminateFailed();
-                case TERMINATE_PACKET_ADAPTER -> packetEventsAdapter.terminate();
+                case CONFIGURE_SERIALIZATION -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.configureSerialization((ChannelPipeline) args[0], (PacketFlow) args[1]);
+                }
+                case PRE_NEW_PLAYER_PLACE -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.preNewPlayerPlace((Connection) args[0], (ServerPlayer) args[1]);
+                }
+                case ON_PLAYER_LOGIN -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.onPlayerLogin((Connection) args[0], (ServerPlayer) args[1]);
+                }
+                case POST_RESPAWN -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.postRespawn((CallbackInfoReturnable<ServerPlayer>) args[0]);
+                }
+                case INIT_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.init();
+                }
+                case TERMINATE_FAILED_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminateFailed();
+                }
+                case TERMINATE_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminate();
+                }
                 case CLOSE_UIS -> {
                     injector.getInstance(MinecraftInventoryController.class).closeAll();
                     injector.getInstance(MinecraftDialogController.class).closeAll();
@@ -175,7 +189,7 @@ public class NeoForgeFlectonePulse implements FlectonePulse {
                 case SIMPLEVOICE_MICROPHONE_PACKET -> getSimpleVoiceModule().onMicrophonePacketEvent(args[0]);
             }
         } catch (ClassCastException | ArrayIndexOutOfBoundsException e) {
-            fLogger.warning("Hook % type called with invalid arguments: %s", type, e.getMessage());
+            fLogger.warning("Hook %s type called with invalid arguments: %s", type, e.getMessage());
         }
     }
 

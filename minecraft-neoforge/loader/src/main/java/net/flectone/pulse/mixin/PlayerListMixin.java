@@ -18,6 +18,7 @@
 
 package net.flectone.pulse.mixin;
 
+import net.flectone.pulse.LoaderBootstrap;
 import net.flectone.pulse.NeoForgeFlectonePulseLoader;
 import net.flectone.pulse.constant.HookType;
 import net.minecraft.network.Connection;
@@ -43,7 +44,10 @@ public class PlayerListMixin {
             Connection connection, ServerPlayer player,
             CommonListenerCookie cookie, CallbackInfo ci
     ) {
-        NeoForgeFlectonePulseLoader.getLoaderBootstrap().hook(HookType.PRE_NEW_PLAYER_PLACE, connection, player);
+        LoaderBootstrap bootstrap = NeoForgeFlectonePulseLoader.getLoaderBootstrap();
+        if (bootstrap == null) return;
+
+        bootstrap.hook(HookType.PRE_NEW_PLAYER_PLACE, connection, player);
     }
 
     @Inject(
@@ -58,7 +62,10 @@ public class PlayerListMixin {
             Connection connection, ServerPlayer player,
             CommonListenerCookie cookie, CallbackInfo ci
     ) {
-        NeoForgeFlectonePulseLoader.getLoaderBootstrap().hook(HookType.ON_PLAYER_LOGIN, connection, player);
+        LoaderBootstrap bootstrap = NeoForgeFlectonePulseLoader.getLoaderBootstrap();
+        if (bootstrap == null) return;
+
+        bootstrap.hook(HookType.ON_PLAYER_LOGIN, connection, player);
     }
 
     @Inject(
@@ -66,7 +73,10 @@ public class PlayerListMixin {
             at = @At("RETURN")
     )
     private void postRespawn(CallbackInfoReturnable<ServerPlayer> cir) {
-        NeoForgeFlectonePulseLoader.getLoaderBootstrap().hook(HookType.POST_RESPAWN, cir);
+        LoaderBootstrap bootstrap = NeoForgeFlectonePulseLoader.getLoaderBootstrap();
+        if (bootstrap == null) return;
+
+        bootstrap.hook(HookType.POST_RESPAWN, cir);
     }
 
 }

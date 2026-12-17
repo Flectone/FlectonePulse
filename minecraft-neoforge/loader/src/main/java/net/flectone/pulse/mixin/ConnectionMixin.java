@@ -19,6 +19,7 @@
 package net.flectone.pulse.mixin;
 
 import io.netty.channel.ChannelPipeline;
+import net.flectone.pulse.LoaderBootstrap;
 import net.flectone.pulse.NeoForgeFlectonePulseLoader;
 import net.flectone.pulse.constant.HookType;
 import net.minecraft.network.BandwidthDebugMonitor;
@@ -42,7 +43,10 @@ public class ConnectionMixin {
             ChannelPipeline pipeline, PacketFlow flow, boolean memoryOnly,
             BandwidthDebugMonitor bandwithDebugMonitor, CallbackInfo ci
     ) {
-        NeoForgeFlectonePulseLoader.getLoaderBootstrap().hook(HookType.CONFIGURE_SERIALIZATION, pipeline, flow);
+        LoaderBootstrap bootstrap = NeoForgeFlectonePulseLoader.getLoaderBootstrap();
+        if (bootstrap == null) return;
+
+        bootstrap.hook(HookType.CONFIGURE_SERIALIZATION, pipeline, flow);
     }
 
 }
