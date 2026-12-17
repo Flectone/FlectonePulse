@@ -35,7 +35,7 @@ public class SparkServer {
         service.initExceptionHandler(initException::set);
 
         service.port(port);
-        service.staticFiles.location("/");
+        service.staticFiles.location("/web/static");
 
         service.before((_, res) -> res.type("text/html; charset=utf-8"));
 
@@ -59,6 +59,7 @@ public class SparkServer {
     public void onDisable() {
         if (sparkService != null) {
             sparkService.stop();
+            sparkService.awaitStop();
             sparkService = null;
         }
     }

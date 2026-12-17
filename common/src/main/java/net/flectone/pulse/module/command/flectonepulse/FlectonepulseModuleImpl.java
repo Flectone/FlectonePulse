@@ -189,8 +189,9 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
             );
 
         } catch (Exception e) {
-            fLogger.warning(e.getMessage());
+            fLogger.warning(e);
 
+            String errorMessage = e.getLocalizedMessage() != null ? e.getLocalizedMessage() : e.getClass().getSimpleName();
             messageDispatcher.dispatch(EventMetadata.builder()
                     .destination(config().destination())
                     .messageContext(fResolver -> ComponentMessageContext.builder()
@@ -199,10 +200,10 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                                     .sender(fPlayer)
                                     .receiver(fResolver)
                                     .message(localization(fResolver).formatFalse())
-                                    .tagResolver(messagePipeline.resolver("error", Component.text(e.getLocalizedMessage())))
+                                    .tagResolver(messagePipeline.resolver("error", Component.text(errorMessage)))
                                     .build()
                             )
-                            .component(Component.text(e.getLocalizedMessage()))
+                            .component(Component.text(errorMessage))
                             .build()
                     )
                     .build()
@@ -363,9 +364,11 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     }
 
     private boolean commandExport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
+        Path zipFile = resolveSafeProjectFile(getFilenameExported(commandContext));
+        if (zipFile == null) return false;
+
         sendMessageStarting(fPlayer, operation);
 
-        Path zipFile = projectPath.resolve(getFilenameExported(commandContext));
         if (zipFile.toFile().exists()) {
             messageDispatcher.dispatch(EventMetadata.builder()
                     .messageContext(fResolver -> MessageContext.builder()
@@ -406,7 +409,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                     .forEach(path -> {
                         try {
                             Path relative = projectPath.relativize(path);
-                            Path target = zipFileSystem.getPath("/" + relative);
+                            Path target = zipFileSystem.getPath("/" + relative.toString().replace('\\', '/'));
 
                             if (Files.isDirectory(path)) {
                                 Files.createDirectories(target);
@@ -444,7 +447,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     }
 
     private boolean commandImport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path zipFile = projectPath.resolve(getFilenameExported(commandContext));
+        Path zipFile = resolveSafeProjectFile(getFilenameExported(commandContext));
+        if (zipFile == null) return false;
 
         if (!Files.exists(zipFile)) {
             messageDispatcher.dispatch(EventMetadata.builder()
@@ -463,6 +467,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
         sendMessageStarting(fPlayer, operation);
 
+        Path normalizedRoot = projectPath.toAbsolutePath().normalize();
         try (FileSystem zipFileSystem = FileSystems.newFileSystem(zipFile);
              Stream<Path> filesStream = Files.walk(zipFileSystem.getPath("/"))) {
             Path zipRoot = zipFileSystem.getPath("/");
@@ -471,7 +476,17 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                     .forEach(zipPath -> {
                         try {
                             Path relative = zipRoot.relativize(zipPath);
-                            Path target = projectPath.resolve(relative.toString());
+                            String relativeStr = relative.toString();
+                            if (relativeStr.contains("..") || relativeStr.contains("\\")) {
+                                fLogger.warning("Skipping unsafe zip entry: %s", relativeStr);
+                                return;
+                            }
+
+                            Path target = normalizedRoot.resolve(relativeStr).normalize();
+                            if (!target.startsWith(normalizedRoot)) {
+                                fLogger.warning("Skipping unsafe zip entry: %s", relativeStr);
+                                return;
+                            }
 
                             if (Files.isDirectory(zipPath)) {
                                 Files.createDirectories(target);
@@ -509,7 +524,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     }
 
     private boolean commandDatabaseExport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path dumpFile = projectPath.resolve(getFilenameDatabase(commandContext));
+        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(commandContext));
+        if (dumpFile == null) return false;
         if (Files.exists(dumpFile)) {
             sendMessageFile(fPlayer, localization(fPlayer).fileExist(), dumpFile);
 
@@ -533,7 +549,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     }
 
     private boolean commandDatabaseImport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path dumpFile = projectPath.resolve(getFilenameDatabase(commandContext));
+        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(commandContext));
+        if (dumpFile == null) return false;
         if (!Files.exists(dumpFile)) {
             sendMessageFile(fPlayer, localization(fPlayer).nullFile(), dumpFile);
 
@@ -582,6 +599,20 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                 )
                 .build()
         );
+    }
+
+    private Path resolveSafeProjectFile(String fileName) {
+        if (fileName == null || fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
+            return null;
+        }
+
+        Path normalizedRoot = projectPath.toAbsolutePath().normalize();
+        Path resolved = normalizedRoot.resolve(fileName).normalize();
+        if (!resolved.startsWith(normalizedRoot) || !normalizedRoot.equals(resolved.getParent())) {
+            return null;
+        }
+
+        return resolved;
     }
 
     private String getFilenameExported(CommandContext<FPlayer> commandContext) {

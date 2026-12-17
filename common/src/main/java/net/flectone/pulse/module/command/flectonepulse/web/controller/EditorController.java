@@ -1,5 +1,6 @@
 package net.flectone.pulse.module.command.flectonepulse.web.controller;
 
+import com.google.gson.Gson;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class EditorController {
     private final UrlService urlService;
     private final FileFacade fileFacade;
     private final FilePathProvider filePathProvider;
+    private final Gson gson;
 
     public void initConfigFiles() {
         configFiles.clear();
@@ -115,7 +117,7 @@ public class EditorController {
         } catch (Exception e) {
             res.status(500);
             res.type("application/json");
-            return "{\"error\": \"Failed to save file: " + e.getMessage() + "\"}";
+            return gson.toJson(Map.of("error", "Failed to save file: " + StringUtils.defaultString(e.getMessage(), e.getClass().getSimpleName())));
         }
     }
 
