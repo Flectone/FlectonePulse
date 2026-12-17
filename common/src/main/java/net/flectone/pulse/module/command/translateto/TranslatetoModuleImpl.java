@@ -1,5 +1,8 @@
 package net.flectone.pulse.module.command.translateto;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +31,8 @@ import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.SocialService;
 import net.flectone.pulse.util.LazyInstance;
 import net.flectone.pulse.util.WebUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.context.CommandContext;
@@ -37,9 +42,9 @@ import org.jspecify.annotations.NonNull;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
-import java.net.URLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -60,6 +65,7 @@ public class TranslatetoModuleImpl implements TranslatetoModule {
     private final ProxyRegistry proxyRegistry;
     private final SocialService socialService;
     private final TaskScheduler taskScheduler;
+    private final Gson gson;
 
     @Override
     public void onEnable() {
@@ -134,8 +140,11 @@ public class TranslatetoModuleImpl implements TranslatetoModule {
                                 .module(this.name())
                                 .sender(fPlayer)
                                 .receiver(fResolver)
-                                .message(replaceLanguage(fResolver, targetLang))
-                                .tagResolver(messagePipeline.messageTag(fPlayer, fResolver, translatedMessage))
+                                .message(localization(fResolver).format())
+                                .tagResolvers(
+                                        messagePipeline.resolver("language", Tag.inserting(Component.text(targetLang))),
+                                        messagePipeline.messageTag(fPlayer, fResolver, translatedMessage)
+                                )
                                 .build()
                         )
                         .string(translatedMessage)
@@ -145,7 +154,7 @@ public class TranslatetoModuleImpl implements TranslatetoModule {
                 )
                 .proxy(dataOutputStream -> {
                     dataOutputStream.writeUTF(targetLang);
-                    dataOutputStream.writeUTF(message);
+                    dataOutputStream.writeUTF(translatedMessage);
                     dataOutputStream.writeUTF(messageToTranslate);
                 })
                 .integration(() -> IntegrationMessageFormat.builder()
@@ -193,31 +202,47 @@ public class TranslatetoModuleImpl implements TranslatetoModule {
 
     @Override
     public String googleTranslate(String source, String lang, String text) {
+        HttpURLConnection connection = null;
         try {
-            text = URLEncoder.encode(text, StandardCharsets.UTF_8);
-            URL url = new URI("http://translate.googleapis.com/translate_a/single?client=gtx&sl=" + source + "&tl="
-                    + lang + "&dt=t&q=" + text + "&ie=UTF-8&oe=UTF-8").toURL();
+            String encodedSource = URLEncoder.encode(source, StandardCharsets.UTF_8);
+            String encodedLang = URLEncoder.encode(lang, StandardCharsets.UTF_8);
+            String encodedText = URLEncoder.encode(text, StandardCharsets.UTF_8);
+            URL url = new URI("https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodedSource + "&tl="
+                    + encodedLang + "&dt=t&q=" + encodedText + "&ie=UTF-8&oe=UTF-8").toURL();
 
-            URLConnection connection = url.openConnection();
+            connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
             connection.setRequestProperty("User-Agent", WebUtil.USER_AGENT);
 
+            StringBuilder response = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                 String inputLine;
-
                 while ((inputLine = in.readLine()) != null) {
-                    text = inputLine;
+                    response.append(inputLine);
                 }
             }
 
-            String jsonResponse = text;
-            int startIndex = jsonResponse.indexOf("\"") + 1;
-            int endIndex = jsonResponse.indexOf("\"", startIndex);
+            JsonArray root = gson.fromJson(response.toString(), JsonArray.class);
+            if (root == null || root.isEmpty() || !root.get(0).isJsonArray()) return "";
 
-            return jsonResponse.substring(startIndex, endIndex);
+            StringBuilder translated = new StringBuilder();
+            for (JsonElement segmentElement : root.get(0).getAsJsonArray()) {
+                if (!segmentElement.isJsonArray()) continue;
+
+                JsonArray segment = segmentElement.getAsJsonArray();
+                if (segment.isEmpty() || segment.get(0).isJsonNull()) continue;
+
+                translated.append(segment.get(0).getAsString());
+            }
+
+            return translated.toString();
         } catch (Exception _) {
             return "";
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 }

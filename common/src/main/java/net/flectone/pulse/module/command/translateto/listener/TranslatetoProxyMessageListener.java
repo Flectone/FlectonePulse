@@ -17,6 +17,8 @@ import net.flectone.pulse.module.command.translateto.model.TranslatetoMessageCon
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.util.payload.ProxyPayload;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.Tag;
 
 import java.io.IOException;
 
@@ -51,8 +53,11 @@ public class TranslatetoProxyMessageListener implements PulseListener {
                                     .module(translatetoModule.name())
                                     .sender(event.sender())
                                     .receiver(fResolver)
-                                    .message(translatetoModule.replaceLanguage(fResolver, targetLang))
-                                    .tagResolver(messagePipeline.messageTag(event.sender(), fResolver, message))
+                                    .message(translatetoModule.localization(fResolver).format())
+                                    .tagResolvers(
+                                            messagePipeline.resolver("language", Tag.inserting(Component.text(targetLang))),
+                                            messagePipeline.messageTag(event.sender(), fResolver, message)
+                                    )
                                     .build()
                             )
                             .string(message)
