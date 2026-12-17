@@ -10,7 +10,6 @@ import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
@@ -52,7 +51,6 @@ public class LegacyColorConverter {
             Option.HEX_COLOR_STANDALONE,
             Option.COLOR_DOUBLE_HASH,
             Option.FORMAT,
-            Option.GRADIENT,
             Option.FAST_RESET,
             Option.RESET,
             Option.DOUBLE_TO_ESCAPE
@@ -159,46 +157,6 @@ public class LegacyColorConverter {
                     }
                     builder.append('&').append(symbol);
                 }
-                case "gradient" -> {
-                    int endIndex = -1;
-                    for (int inner = index + 1; inner < length; inner++) {
-                        char inCh = Character.toLowerCase(text.charAt(inner));
-                        if (inCh == '@') {
-                            endIndex = inner;
-                            break;
-                        } else if (!(
-                                ('a' <= inCh && inCh <= 'z') ||
-                                        ('0' <= inCh && inCh <= '9') ||
-                                        inCh == '#' || inCh == '-'
-                        )) {
-                            break;
-                        }
-                    }
-                    String[] split;
-                    if (endIndex == -1 || (split = text.substring(index + 1, endIndex).split("-")).length == 1) {
-                        builder.append("&@");
-                        continue;
-                    }
-                    List<String> colors = new ArrayList<>(split.length);
-                    for (String color : split) {
-                        if (color.length() == 1) {
-                            color = colorByChar(color.charAt(0));
-                            if (color == null) break;
-                        } else if (color.startsWith("#") && (color.length() < 7 || !isHexPattern(color, 1))) {
-                            break;
-                        } else if (NamedTextColor.NAMES.value(color) == null) {
-                            break;
-                        }
-                        colors.add(color);
-                    }
-                    if (colors.size() == split.length) {
-                        index = endIndex;
-                        handleClosing(order, builder, closeLastTag, fastReset);
-                        closeLastTag = true;
-                        builder.append("<gradient:").append(String.join(":", colors)).append('>');
-                        order.add(tag);
-                    }
-                }
                 case "reset" -> {
                     order.clear();
                     builder.append("<reset>");
@@ -276,7 +234,7 @@ public class LegacyColorConverter {
 
             result.append(text, index, startIndex);
 
-            if (startIndex + 9 <= text.length() && text.charAt(startIndex + 9) == '>') {
+            if (startIndex + 9 < text.length() && text.charAt(startIndex + 9) == '>') {
                 String hexColor = text.substring(startIndex + 3, startIndex + 9);
                 if (HEX_COLOR_PATTERN.matcher(hexColor).matches()) {
                     result.append("<#").append(hexColor).append(">");
@@ -341,9 +299,6 @@ public class LegacyColorConverter {
         } else if (ch == 'r' || ch == 'R') {
             if (!options.contains(Option.RESET)) return null;
             return "reset";
-        } else if (ch == '@') {
-            if (!options.contains(Option.GRADIENT)) return null;
-            return "gradient";
         }
         return null;
     }
@@ -410,7 +365,6 @@ public class LegacyColorConverter {
         COLOR_DOUBLE_HASH,
         VERBOSE_HEX_COLOR,
         FORMAT,
-        GRADIENT,
         FAST_RESET,
         RESET,
         CLOSE_COLORS,
