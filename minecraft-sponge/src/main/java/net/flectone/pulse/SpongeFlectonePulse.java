@@ -65,7 +65,7 @@ public class SpongeFlectonePulse implements FlectonePulse {
         try {
             libraryResolver.loadLibraries();
         } catch (RuntimeException e) {
-            if (e.getMessage().contains("Failed to download library")) {
+            if (e.getMessage() != null && e.getMessage().contains("Failed to download library")) {
                 fLogger.log(LogLevel.ERROR, "\n\n====================\n A problem occurred while downloading the libraries, perhaps you do not have access to repository. \n Try downloading the libraries manually from https://flectone.net/files/r/FlectonePulse-libraries.zip and extract them into FlectonePulse folder \n====================\n");
             }
 
@@ -154,16 +154,22 @@ public class SpongeFlectonePulse implements FlectonePulse {
     public void hook(HookType type, Object... args) {
         try {
             switch (type) {
-                case INIT_PACKET_ADAPTER -> packetEventsAdapter.init();
-                case TERMINATE_FAILED_PACKET_ADAPTER -> packetEventsAdapter.terminateFailed();
-                case TERMINATE_PACKET_ADAPTER -> packetEventsAdapter.terminate();
+                case INIT_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.init();
+                }
+                case TERMINATE_FAILED_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminateFailed();
+                }
+                case TERMINATE_PACKET_ADAPTER -> {
+                    if (packetEventsAdapter != null) packetEventsAdapter.terminate();
+                }
                 case CLOSE_UIS -> {
                     injector.getInstance(MinecraftInventoryController.class).closeAll();
                     injector.getInstance(MinecraftDialogController.class).closeAll();
                 }
             }
         } catch (ClassCastException | ArrayIndexOutOfBoundsException e) {
-            fLogger.warning("Hook % type called with invalid arguments: %s", type, e.getMessage());
+            fLogger.warning("Hook %s type called with invalid arguments: %s", type, e.getMessage());
         }
     }
 

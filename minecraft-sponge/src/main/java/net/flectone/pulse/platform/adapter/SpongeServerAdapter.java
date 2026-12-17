@@ -10,7 +10,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.PooledByteBufAllocator;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +19,6 @@ import net.flectone.pulse.constant.PlatformType;
 import net.flectone.pulse.converter.AdventureHoverConverter;
 import net.flectone.pulse.converter.IconConverter;
 import net.flectone.pulse.decorator.ComponentDecorator;
-import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
@@ -60,7 +58,6 @@ public class SpongeServerAdapter implements PlatformServerAdapter {
     private final LazyInstance<SocialService> socialService;
     private final MinecraftPacketProvider packetProvider;
     private final AdventureHoverConverter adventureHoverConverter;
-    private final FLogger fLogger;
     private final ComponentDecorator componentDecorator;
     private final RandomGenerator randomGenerator;
     private final IconConverter iconConverter;
@@ -72,13 +69,7 @@ public class SpongeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = spongeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        minecraftServer.execute(() -> {
-            try {
-                minecraftServer.getCommands().getDispatcher().execute(command, minecraftServer.createCommandSourceStack());
-            } catch (CommandSyntaxException e) {
-                fLogger.warning(e);
-            }
-        });
+        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command));
     }
 
     @Override
@@ -86,15 +77,11 @@ public class SpongeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = spongeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
-        if (player == null) return;
-
         minecraftServer.execute(() -> {
-            try {
-                minecraftServer.getCommands().getDispatcher().execute(command, player.createCommandSourceStack());
-            } catch (CommandSyntaxException e) {
-                fLogger.warning(e);
-            }
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
+            if (player == null) return;
+
+            minecraftServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command);
         });
     }
 
