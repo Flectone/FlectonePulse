@@ -22,7 +22,9 @@ public class BungeecordFlectonePulseLoader extends Plugin implements Supplier<Bu
 
     @Override
     public void onDisable() {
-        this.loaderBootstrap.onDisable();
+        if (this.loaderBootstrap != null) {
+            this.loaderBootstrap.onDisable();
+        }
     }
 
     @Override

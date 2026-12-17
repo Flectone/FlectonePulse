@@ -81,15 +81,19 @@ public class VelocityFlectonePulse implements LoaderBootstrap {
 
     @Subscribe(order = PostOrder.LAST)
     public void onServerPreConnectEvent(ServerPreConnectEvent event) {
+        if (!event.getResult().isAllowed()) return;
+
         UUID playerUUID = event.getPlayer().getUniqueId();
 
-        if (event.getPreviousServer() == null) {
+        RegisteredServer previousServer = event.getPreviousServer();
+        if (previousServer == null) {
             pendingConnections.add(playerUUID);
             return;
         }
 
-        if (event.getResult().isAllowed()) {
-            sendPlayerSwitchingEvent(playerUUID, event.getPreviousServer(), true);
+        RegisteredServer targetServer = event.getResult().getServer().orElse(event.getOriginalServer());
+        if (targetServer != null && !targetServer.equals(previousServer)) {
+            sendPlayerSwitchingEvent(playerUUID, previousServer, true);
         }
     }
 

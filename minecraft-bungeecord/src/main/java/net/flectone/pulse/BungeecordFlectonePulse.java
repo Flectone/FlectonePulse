@@ -16,6 +16,7 @@ import net.md_5.bungee.api.event.PlayerDisconnectEvent;
 import net.md_5.bungee.api.event.PluginMessageEvent;
 import net.md_5.bungee.api.event.ServerConnectEvent;
 import net.md_5.bungee.api.event.ServerKickEvent;
+import net.md_5.bungee.api.event.ServerSwitchEvent;
 import net.md_5.bungee.api.plugin.Listener;
 import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.event.EventHandler;
@@ -89,11 +90,17 @@ public final class BungeecordFlectonePulse implements LoaderBootstrap, Listener 
                 sendPlayerSwitchingEvent(player.getUniqueId(), oldServer.getInfo(), true);
             }
 
-            sendPlayerConnectedEvent(player.getUniqueId(), false);
             return;
         }
 
         pendingConnections.add(player.getUniqueId());
+    }
+
+    @EventHandler
+    public void onServerSwitchEvent(ServerSwitchEvent event) {
+        if (event.getFrom() == null) return;
+
+        sendPlayerConnectedEvent(event.getPlayer().getUniqueId(), false);
     }
 
     @EventHandler

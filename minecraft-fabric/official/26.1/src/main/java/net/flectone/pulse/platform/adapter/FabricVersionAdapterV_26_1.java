@@ -49,7 +49,6 @@ public class FabricVersionAdapterV_26_1 implements FabricVersionAdapter {
     private MethodHandle jsonParseStringHandle;
 
     private CustomPacketPayload.Type<@NonNull ProxyPayload> payloadType;
-    private StreamCodec<@NonNull FriendlyByteBuf, @NonNull ProxyPayload> streamCodec;
 
     @Inject
     public void resolveJsonParseString(ReflectionResolver reflectionResolver) {
@@ -209,10 +208,10 @@ public class FabricVersionAdapterV_26_1 implements FabricVersionAdapter {
 
     @Override
     public void registerProxyChannel(String channel, Consumer<byte[]> consumer) {
-        payloadType = new CustomPacketPayload.Type<>(Identifier.tryParse(channel));
+        if (payloadType == null) {
+            payloadType = new CustomPacketPayload.Type<>(Identifier.tryParse(channel));
 
-        if (streamCodec == null) {
-            streamCodec = StreamCodec.of(
+            StreamCodec<@NonNull FriendlyByteBuf, @NonNull ProxyPayload> streamCodec = StreamCodec.of(
                     (buf, payload) -> buf.writeBytes(payload.data()),
                     buf -> {
                         byte[] data = new byte[buf.readableBytes()];
@@ -232,12 +231,15 @@ public class FabricVersionAdapterV_26_1 implements FabricVersionAdapter {
 
     @Override
     public void unregisterProxyChannel() {
+        if (payloadType == null) return;
+
         ServerPlayNetworking.unregisterGlobalReceiver(payloadType.id());
-        payloadType = null;
     }
 
     @Override
     public void sendProxyMessage(ServerPlayer player, byte[] data) {
+        if (payloadType == null) return;
+
         ServerPlayNetworking.send(player, new ProxyPayload(payloadType, data));
     }
 

@@ -40,41 +40,39 @@ public class NeoForgeProxy implements Proxy {
 
     @Override
     public void onEnable() {
-        payloadType = neoForgeVersionAdapter.createPayloadType(Proxy.CHANNEL);
+        if (payloadType != null) return;
 
-        if (streamCodec == null) {
-            streamCodec = StreamCodec.of(
-                    (buf, payload) -> buf.writeBytes(payload.data()),
-                    buf -> {
-                        byte[] data = new byte[buf.readableBytes()];
-                        buf.readBytes(data);
-                        return new ProxyPayload(payloadType, data);
-                    }
-            );
-        }
+        payloadType = neoForgeVersionAdapter.createPayloadType(Proxy.CHANNEL);
+        streamCodec = StreamCodec.of(
+                (buf, payload) -> buf.writeBytes(payload.data()),
+                buf -> {
+                    byte[] data = new byte[buf.readableBytes()];
+                    buf.readBytes(data);
+                    return new ProxyPayload(payloadType, data);
+                }
+        );
 
         neoForgeFlectonePulse.getLoader().getEventBus().addListener((RegisterPayloadHandlersEvent event) -> {
-            if (payloadType == null || streamCodec == null) return;
-
-            PayloadRegistrar registrar = event.registrar("flectonepulse");
+            PayloadRegistrar registrar = event.registrar("flectonepulse").optional();
             registrar.playBidirectional(
                     payloadType,
                     streamCodec,
-                    (payload, _) -> proxyMessageProcessor.process(payload.data())
+                    (payload, _) -> {
+                        if (isEnable()) {
+                            proxyMessageProcessor.process(payload.data());
+                        }
+                    }
             );
         });
     }
 
     @Override
     public void onDisable() {
-        if (!isEnable()) return;
-
-        payloadType = null;
     }
 
     @Override
     public boolean sendMessage(@NonNull FEntity sender, @NonNull ModuleName tag, byte @NonNull [] message) {
-        if (!isEnable()) return false;
+        if (!isEnable() || payloadType == null) return false;
 
         MinecraftServer minecraftServer = neoForgeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return false;
@@ -100,9 +98,10 @@ public class NeoForgeProxy implements Proxy {
         PlayerList playerList = minecraftServer.getPlayerList();
 
         ServerPlayer player = playerList.getPlayer(sender.uuid());
-        if (player != null) return player;
+        if (player != null && player.connection.hasChannel(payloadType)) return player;
 
         return playerList.getPlayers().stream()
+                .filter(onlinePlayer -> onlinePlayer.connection.hasChannel(payloadType))
                 .findAny()
                 .orElse(null);
     }

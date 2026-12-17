@@ -20,20 +20,6 @@ public class BungeecordLoginStateListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
-    public void onPreLogin(PreLoginEvent event) {
-        UUID playerUuid = event.getConnection().getUniqueId();
-        if (playerUuid == null) return;
-
-        loginStates.put(playerUuid, LoginStatus.PRE_LOGIN);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onLogin(LoginEvent event) {
-        UUID uuid = event.getConnection().getUniqueId();
-        loginStates.put(uuid, LoginStatus.LOGIN);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
     public void onPostLogin(PostLoginEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         loginStates.put(uuid, LoginStatus.POST_LOGIN);

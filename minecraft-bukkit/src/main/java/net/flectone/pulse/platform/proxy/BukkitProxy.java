@@ -10,6 +10,7 @@ import net.flectone.pulse.model.entity.FEntity;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.messaging.Messenger;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -42,8 +43,6 @@ public class BukkitProxy implements Proxy {
 
     @Override
     public void onDisable() {
-        if (!isEnable()) return;
-
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin);
         plugin.getServer().getMessenger().unregisterIncomingPluginChannel(plugin);
     }
@@ -51,6 +50,7 @@ public class BukkitProxy implements Proxy {
     @Override
     public boolean sendMessage(@NonNull FEntity sender, @NonNull ModuleName tag, byte @NonNull [] message) {
         if (!isEnable()) return false;
+        if (message.length > Messenger.MAX_MESSAGE_SIZE) return false;
 
         Player player = getOnlinePlayer(sender);
         if (player == null || !player.isOnline()) return false;

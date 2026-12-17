@@ -72,16 +72,18 @@ public class FabricVersionAdapterV_1_14 implements FabricVersionAdapter {
     @SneakyThrows
     @Override
     public @Nullable GameProfile getProfile(ServerLoginPacketListenerImpl listener) {
-        if (profileField == null) {
-            profileField = Arrays.stream(ServerLoginPacketListenerImpl.class.getDeclaredFields())
-                    .filter(field -> field.getType() == GameProfile.class)
+        Field field = profileField;
+        if (field == null) {
+            field = Arrays.stream(ServerLoginPacketListenerImpl.class.getDeclaredFields())
+                    .filter(declaredField -> declaredField.getType() == GameProfile.class)
                     .findFirst()
                     .orElseThrow();
 
-            profileField.setAccessible(true);
+            field.setAccessible(true);
+            profileField = field;
         }
 
-        GameProfile profile = (GameProfile) profileField.get(listener);
+        GameProfile profile = (GameProfile) field.get(listener);
         if (profile == null || profile.getId() != null) return profile;
 
         return new GameProfile(UUID.nameUUIDFromBytes(("OfflinePlayer:" + profile.getName()).getBytes(StandardCharsets.UTF_8)), profile.getName());
@@ -212,12 +214,16 @@ public class FabricVersionAdapterV_1_14 implements FabricVersionAdapter {
 
     @Override
     public void unregisterProxyChannel() {
+        if (proxyChannel == null) return;
+
         ServerPlayNetworking.unregisterGlobalReceiver(proxyChannel);
         proxyChannel = null;
     }
 
     @Override
     public void sendProxyMessage(ServerPlayer player, byte[] data) {
+        if (proxyChannel == null) return;
+
         ServerPlayNetworking.send(player, proxyChannel, new FriendlyByteBuf(Unpooled.wrappedBuffer(data)));
     }
 

@@ -31,13 +31,15 @@ public class FabricProxy implements Proxy {
 
     @Override
     public void onEnable() {
-        fabricVersionAdapter.registerProxyChannel(Proxy.CHANNEL, proxyMessageProcessor::process);
+        fabricVersionAdapter.registerProxyChannel(Proxy.CHANNEL, data -> {
+            if (isEnable()) {
+                proxyMessageProcessor.process(data);
+            }
+        });
     }
 
     @Override
     public void onDisable() {
-        if (!isEnable()) return;
-
         fabricVersionAdapter.unregisterProxyChannel();
     }
 

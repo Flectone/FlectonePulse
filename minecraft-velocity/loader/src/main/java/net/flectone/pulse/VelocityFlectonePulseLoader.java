@@ -44,7 +44,9 @@ public class VelocityFlectonePulseLoader implements Supplier<VelocityFlectonePul
 
     @Subscribe
     public void onProxyShutdownEvent(ProxyShutdownEvent event) {
-        this.loaderBootstrap.onDisable();
+        if (this.loaderBootstrap != null) {
+            this.loaderBootstrap.onDisable();
+        }
     }
 
     @Override
