@@ -306,7 +306,10 @@ public class WhitelistModuleImpl implements WhitelistModule {
                         .turnedOn(turned)
                         .build()
                 )
-                .proxy(dataOutputStream -> dataOutputStream.writeInt(turned ? Action.ON.ordinal() : Action.OFF.ordinal()))
+                .proxy(dataOutputStream -> {
+                    dataOutputStream.writeInt(turned ? Action.ON.ordinal() : Action.OFF.ordinal());
+                    dataOutputStream.writeUTF(gson.toJson(moderation));
+                })
                 .integration(() -> IntegrationMessageFormat.builder()
                         .messageNames(List.of(name().name() + "_" + String.valueOf(turned).toUpperCase()))
                         .build()
@@ -402,7 +405,7 @@ public class WhitelistModuleImpl implements WhitelistModule {
         if (whitelist == null) return;
 
         if (!config().filterByServer()) {
-            proxySender.send(fTarget, ModuleName.UPDATE_CACHE_WHITELIST);
+            proxySender.send(fTarget, ModuleName.UPDATE_CACHE_WHITELIST, dataOutputStream -> dataOutputStream.writeUTF(gson.toJson(whitelist)));
         }
 
         EventMetadata.Builder baseMetadataBuilder = EventMetadata.builder()
@@ -462,12 +465,12 @@ public class WhitelistModuleImpl implements WhitelistModule {
             return;
         }
 
-        Pair<Long, String> timeReasonPair = getTimeReasonArgument(commandContext);
+        Pair<Long, String> timeReasonPair = getRawTimeReasonArgument(commandContext);
 
         long time = timeReasonPair.getLeft();
         String reason = timeReasonPair.getRight();
         if (time != -1) {
-            reason = reason != null ? time + " " + reason : String.valueOf(time);
+            reason = StringUtils.isNotEmpty(reason) ? time + " " + reason : String.valueOf(time);
         } else if (reason == null) {
             reason = "";
         }
@@ -502,7 +505,7 @@ public class WhitelistModuleImpl implements WhitelistModule {
         if (unwhitelist == null) return;
 
         if (!config().filterByServer()) {
-            proxySender.send(fTarget, ModuleName.UPDATE_CACHE_WHITELIST);
+            proxySender.send(fTarget, ModuleName.UPDATE_CACHE_WHITELIST, dataOutputStream -> dataOutputStream.writeUTF(gson.toJson(unwhitelist)));
         }
 
         EventMetadata.Builder baseMetadataBuilder = EventMetadata.builder()
@@ -573,12 +576,16 @@ public class WhitelistModuleImpl implements WhitelistModule {
         return optionalPlayer;
     }
 
-    private Pair<Long, String> getTimeReasonArgument(CommandContext<FPlayer> commandContext) {
+    private Pair<Long, String> getRawTimeReasonArgument(CommandContext<FPlayer> commandContext) {
         String promptReason = commandModuleController.getPrompt(this, 2);
         String promptTime = commandModuleController.getPrompt(this, 3);
 
         Optional<Pair<Long, String>> optionalTime = commandContext.optional(promptTime + " " + promptReason);
-        Pair<Long, String> timeReasonPair = optionalTime.orElse(Pair.of(-1L, null));
+        return optionalTime.orElse(Pair.of(-1L, null));
+    }
+
+    private Pair<Long, String> getTimeReasonArgument(CommandContext<FPlayer> commandContext) {
+        Pair<Long, String> timeReasonPair = getRawTimeReasonArgument(commandContext);
         if (timeReasonPair.getLeft() != -1) return timeReasonPair;
 
         String reason = timeReasonPair.getRight();
@@ -664,6 +671,7 @@ public class WhitelistModuleImpl implements WhitelistModule {
 
     @Override
     public void kickPlayer(FEntity fModerator, FPlayer fTarget) {
+        if (!isTurnedOn()) return;
         if (!platformPlayerAdapter.isOnline(fTarget)) return;
         if (moduleController.isDisabledFor(this, fModerator)) return;
         if (permissionChecker.check(fTarget, permission().bypass())) return;

@@ -12,7 +12,6 @@ import net.flectone.pulse.listener.PulseListener;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.Event;
 import net.flectone.pulse.model.event.EventMetadata;
-import net.flectone.pulse.model.event.IntegrationMessageFormat;
 import net.flectone.pulse.model.event.message.ProxyMessageEvent;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.model.value.Moderation;
@@ -26,7 +25,6 @@ import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.util.payload.ProxyPayload;
 
 import java.io.IOException;
-import java.util.List;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
@@ -59,6 +57,7 @@ public class MaintenanceProxyMessageListener implements PulseListener {
 
             messageDispatcher.dispatch(EventMetadata.builder()
                     .uuid(event.uuid())
+                    .range(Range.Type.SERVER)
                     .destination(maintenanceModule.config().destination())
                     .sound(maintenanceModule.soundOrThrow())
                     .messageContext(fResolver -> MaintenanceMessageContext.builder()
@@ -76,14 +75,6 @@ public class MaintenanceProxyMessageListener implements PulseListener {
                             )
                             .moderation(maintenance)
                             .turned(turned)
-                            .build()
-                    )
-                    .proxy(dataOutputStream -> {
-                        dataOutputStream.writeUTF(gson.toJson(maintenance));
-                        dataOutputStream.writeBoolean(turned);
-                    })
-                    .integration(() -> IntegrationMessageFormat.builder()
-                            .messageNames(List.of(maintenanceModule.name().name() + "_" + String.valueOf(turned).toUpperCase()))
                             .build()
                     )
                     .build()

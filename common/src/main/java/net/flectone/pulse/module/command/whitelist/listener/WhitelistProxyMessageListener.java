@@ -50,11 +50,15 @@ public class WhitelistProxyMessageListener implements PulseListener {
             WhitelistModule.Action action = WhitelistModule.Action.values()[proxyPayload.readInt()];
             switch (action) {
                 case ON, OFF -> {
-                    if (moduleController.isDisabledFor(whitelistModule, event.sender())) return event.withProcessed(true);
+                    Moderation moderation = gson.fromJson(proxyPayload.readString(), Moderation.class);
+
+                    FPlayer fModerator = fPlayerService.getFPlayer(moderation.moderator());
+                    if (moduleController.isDisabledFor(whitelistModule, fModerator)) return event.withProcessed(true);
 
                     boolean turnedOn = action == WhitelistModule.Action.ON;
 
                     messageDispatcher.dispatch(EventMetadata.builder()
+                            .uuid(event.uuid())
                             .range(Range.Type.SERVER)
                             .destination(whitelistModule.config().destination())
                             .sound(whitelistModule.soundOrThrow())
@@ -63,9 +67,11 @@ public class WhitelistProxyMessageListener implements PulseListener {
                                             .module(whitelistModule.name())
                                             .sender(event.sender())
                                             .receiver(fResolver)
-                                            .message(turnedOn ? whitelistModule.localization(fResolver).formatOn() : whitelistModule.localization(fResolver).formatOff())
+                                            .message(moderationMessageFormatter.replacePlaceholders(turnedOn ? whitelistModule.localization(fResolver).formatOn() : whitelistModule.localization(fResolver).formatOff(), fResolver, moderation))
+                                            .tagResolver(messagePipeline.targetTag("moderator", fResolver, fModerator))
                                             .build()
                                     )
+                                    .moderation(moderation)
                                     .turnedOn(turnedOn)
                                     .build()
                             )

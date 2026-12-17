@@ -175,13 +175,15 @@ public class PollModuleImpl implements PollModule {
         int numberVote = commandModuleController.getArgument(this, commandContext, 5);
 
         UUID metadataUUID = UUID.randomUUID();
-        boolean isSent = proxySender.send(fPlayer, ModuleName.COMMAND_POLL, dataOutputStream -> {
-            dataOutputStream.writeUTF(Action.VOTE.name());
-            dataOutputStream.writeInt(id);
-            dataOutputStream.writeInt(numberVote);
-        }, metadataUUID);
+        if (config().range().is(Range.Type.PROXY)) {
+            boolean isSent = proxySender.send(fPlayer, ModuleName.COMMAND_POLL, dataOutputStream -> {
+                dataOutputStream.writeUTF(Action.VOTE.name());
+                dataOutputStream.writeInt(id);
+                dataOutputStream.writeInt(numberVote);
+            }, metadataUUID);
 
-        if (isSent) return;
+            if (isSent) return;
+        }
 
         vote(fPlayer, id, numberVote, metadataUUID);
     }

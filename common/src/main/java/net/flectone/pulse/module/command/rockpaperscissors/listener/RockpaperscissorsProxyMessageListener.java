@@ -23,13 +23,12 @@ public class RockpaperscissorsProxyMessageListener implements PulseListener {
 
     @Pulse
     public Event onProxyMessageEvent(ProxyMessageEvent event) throws IOException {
-        if (event.processed()) return event;
-
         if (event.name() == ModuleName.PLAYER_DISCONNECTED) {
             rockpaperscissorsModule.removeGame(event.sender().uuid());
             return event;
         }
 
+        if (event.processed()) return event;
         if (event.name() != ModuleName.COMMAND_ROCKPAPERSCISSORS) return event;
 
         try (ProxyPayload proxyPayload = new ProxyPayload(event.payload())) {

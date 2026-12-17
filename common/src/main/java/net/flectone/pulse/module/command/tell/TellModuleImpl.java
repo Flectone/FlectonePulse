@@ -162,7 +162,7 @@ public class TellModuleImpl implements TellModule {
         // save for sender
         saveReceiver(fPlayer.uuid(), fReceiver.name());
 
-        if (!fPlayer.isConsole() && !fReceiver.isConsole()) {
+        if (range.is(Range.Type.PROXY) && !fPlayer.isConsole() && !fReceiver.isConsole()) {
             String receiverUUID = fReceiver.uuid().toString();
 
             UUID metadataUUID = UUID.randomUUID();

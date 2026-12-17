@@ -28,8 +28,6 @@ public class TictactoeProxyMessageListener implements PulseListener {
 
     @Pulse
     public Event onProxyMessageEvent(ProxyMessageEvent event) throws IOException {
-        if (event.processed()) return event;
-
         if (event.name() == ModuleName.PLAYER_DISCONNECTED) {
             if (event.sender() instanceof FPlayer fPlayer) {
                 tictactoeService.removeByPlayer(fPlayer.id());
@@ -38,6 +36,7 @@ public class TictactoeProxyMessageListener implements PulseListener {
             return event;
         }
 
+        if (event.processed()) return event;
         if (event.name() != ModuleName.COMMAND_TICTACTOE) return event;
         if (!(event.sender() instanceof FPlayer fPlayer)) return event.withProcessed(true);
 
