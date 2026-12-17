@@ -282,6 +282,10 @@ import net.flectone.pulse.platform.filter.RangeFilterImpl;
 import net.flectone.pulse.platform.formatter.*;
 import net.flectone.pulse.platform.handler.CommandExceptionHandler;
 import net.flectone.pulse.platform.handler.CommandExceptionHandlerImpl;
+import net.flectone.pulse.platform.registry.AddonConfigRegistry;
+import net.flectone.pulse.platform.registry.AddonConfigRegistryImpl;
+import net.flectone.pulse.platform.registry.AddonRegistry;
+import net.flectone.pulse.platform.registry.AddonRegistryImpl;
 import net.flectone.pulse.platform.registry.CacheRegistry;
 import net.flectone.pulse.platform.registry.CacheRegistryImpl;
 import net.flectone.pulse.platform.registry.ProxyRegistry;
@@ -498,6 +502,9 @@ public abstract class PlatformInjector extends AbstractModule {
         bind(UpdateModule.class).to(UpdateModuleImpl.class);
 
         // platform
+        bind(AddonConfigRegistry.class).to(AddonConfigRegistryImpl.class);
+        bind(AddonFileProcessor.class).to(AddonConfigRegistryImpl.class);
+        bind(AddonRegistry.class).to(AddonRegistryImpl.class);
         bind(CacheRegistry.class).to(CacheRegistryImpl.class);
         bind(CommandExceptionHandler.class).to(CommandExceptionHandlerImpl.class);
         bind(CooldownSender.class).to(CooldownSenderImpl.class);

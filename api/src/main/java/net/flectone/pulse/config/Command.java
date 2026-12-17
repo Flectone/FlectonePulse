@@ -1,5 +1,6 @@
 package net.flectone.pulse.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.Builder;
@@ -32,6 +33,10 @@ public record Command(
         Boolean enable,
 
         Boolean suggestInvisiblePlayers,
+
+        @JsonPropertyDescription(" https://flectone.net/pulse/docs/api/addons")
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        Map<String, Object> addons,
 
         @JsonPropertyDescription(" https://flectone.net/pulse/docs/command/afk")
         Afk afk,

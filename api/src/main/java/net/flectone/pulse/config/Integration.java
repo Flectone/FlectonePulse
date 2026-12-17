@@ -1,5 +1,6 @@
 package net.flectone.pulse.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.Builder;
 import lombok.With;
@@ -31,6 +32,10 @@ public record Integration(
         String bodyApiUrl,
 
         List<String> clearMessageFilter,
+
+        @JsonPropertyDescription(" https://flectone.net/pulse/docs/api/addons")
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        Map<String, Object> addons,
 
         @JsonPropertyDescription(" https://flectone.net/pulse/docs/integration/advancedban")
         Advancedban advancedban,

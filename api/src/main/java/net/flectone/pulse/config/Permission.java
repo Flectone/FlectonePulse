@@ -1,5 +1,6 @@
 package net.flectone.pulse.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.Builder;
@@ -21,6 +22,10 @@ import java.util.Map;
 @With
 @Builder(toBuilder = true)
 public record Permission(
+
+        @JsonPropertyDescription(" https://flectone.net/pulse/docs/api/addons")
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        Map<String, Object> addons,
 
         @JsonPropertyDescription(" https://flectone.net/pulse/docs/config/module")
         PermissionEntry module,

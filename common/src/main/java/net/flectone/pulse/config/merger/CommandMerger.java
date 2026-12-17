@@ -18,6 +18,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(config = MapstructMergerConfig.class)
 public interface CommandMerger {
 
+    @Mapping(target = "addons", expression = "java(source.addons())")
     @Mapping(target = "afk", expression = "java(mergeAfk(target.build().afk().toBuilder(), source.afk()))")
     @Mapping(target = "anon", expression = "java(mergeAnon(target.build().anon().toBuilder(), source.anon()))")
     @Mapping(target = "ball", expression = "java(mergeBall(target.build().ball().toBuilder(), source.ball()))")

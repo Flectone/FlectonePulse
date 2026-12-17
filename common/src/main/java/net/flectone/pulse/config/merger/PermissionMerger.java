@@ -18,6 +18,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(config = MapstructMergerConfig.class)
 public interface PermissionMerger {
 
+    @Mapping(target = "addons", expression = "java(source.addons())")
     @Mapping(target = "module", expression = "java(mergePermissionEntry(target.build().module().toBuilder(), source.module()))")
     @Mapping(target = "command", expression = "java(mergeCommand(target.build().command().toBuilder(), source.command()))")
     @Mapping(target = "integration", expression = "java(mergeIntegration(target.build().integration().toBuilder(), source.integration()))")

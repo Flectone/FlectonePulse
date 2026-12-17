@@ -18,6 +18,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(config = MapstructMergerConfig.class)
 public interface IntegrationMerger {
 
+    @Mapping(target = "addons", expression = "java(source.addons())")
     @Mapping(target = "advancedban", expression = "java(mergeAdvancedban(target.build().advancedban().toBuilder(), source.advancedban()))")
     @Mapping(target = "blazeandcave", expression = "java(mergeBlazeandcave(target.build().blazeandcave().toBuilder(), source.blazeandcave()))")
     @Mapping(target = "cmi", expression = "java(mergeCmi(target.build().cmi().toBuilder(), source.cmi()))")

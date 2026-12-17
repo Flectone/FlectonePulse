@@ -25,6 +25,7 @@ public class FileFacadeImpl implements FileFacade {
     private final FilePathProvider filePathProvider;
     private final BackupCreator backupCreator;
     private final VersionComparator versionComparator;
+    private final AddonFileProcessor addonFileProcessor;
 
     private String preInitVersion;
     private FilePack files;
@@ -36,13 +37,15 @@ public class FileFacadeImpl implements FileFacade {
                       FileMigrator fileMigrator,
                       FilePathProvider filePathProvider,
                       BackupCreator backupCreator,
-                      VersionComparator versionComparator) throws IOException {
+                      VersionComparator versionComparator,
+                      AddonFileProcessor addonFileProcessor) throws IOException {
         this.fileLoader = fileLoader;
         this.fileWriter = fileWriter;
         this.fileMigrator = fileMigrator;
         this.filePathProvider = filePathProvider;
         this.backupCreator = backupCreator;
         this.versionComparator = versionComparator;
+        this.addonFileProcessor = addonFileProcessor;
 
         reload();
     }
@@ -133,7 +136,7 @@ public class FileFacadeImpl implements FileFacade {
 
     @Override
     public void updateFiles() {
-        files = fileLoader.loadFiles(files);
+        files = addonFileProcessor.mergeAddons(fileLoader.loadFiles(files));
 
         defaultLocalization = files.localizations().get(files.config().language().type());
     }

@@ -22,6 +22,7 @@ import java.util.Map;
 @Mapper(config = MapstructMergerConfig.class)
 public interface ConfigMerger {
 
+    @Mapping(target = "addons", expression = "java(source.addons())")
     @Mapping(target = "language", expression = "java(mergeLanguage(target.build().language().toBuilder(), source.language()))")
     @Mapping(target = "database", expression = "java(mergeDatabase(target.build().database().toBuilder(), source.database()))")
     @Mapping(target = "executor", expression = "java(mergeExecutor(target.build().executor().toBuilder(), source.executor()))")

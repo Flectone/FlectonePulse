@@ -12,6 +12,7 @@ import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.util.LazyInstance;
 import org.apache.commons.lang3.Strings;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -41,6 +42,7 @@ public class FileWriterImpl implements FileWriter {
     private final ObjectMapper yamlMapper;
     private final FilePathProvider filePathProvider;
     private final LazyInstance<PlatformServerAdapter> platformServerAdapter;
+    private final LazyInstance<AddonFileProcessor> addonFileProcessor;
 
     @Override
     public void save(FilePack files, boolean checkExist, boolean checkLastModifiedTime) {
@@ -83,8 +85,18 @@ public class FileWriterImpl implements FileWriter {
     public void save(Path pathToFile, Object fileResource, boolean checkLastModifiedTime) {
         if (checkLastModifiedTime && pathToFile.toFile().lastModified() == LAST_MODIFIED_TIME) return;
 
+        boolean isHytale = platformServerAdapter.get().getPlatformType() == PlatformType.HYTALE;
+
         Map<String, String> comments = new LinkedHashMap<>();
-        collectDescriptions(fileResource.getClass(), "", comments, new HashSet<>());
+        collectDescriptions(fileResource.getClass(), "", comments, new HashSet<>(), isHytale);
+
+        for (AddonFileProcessor.AddonDescription entry : addonFileProcessor.get().getDescriptions(fileResource)) {
+            if (entry.description() != null && !entry.description().isEmpty()) {
+                comments.put(entry.path(), entry.description().trim());
+            }
+
+            collectDescriptions(entry.type(), entry.path(), comments, new HashSet<>(), isHytale);
+        }
 
         try {
             String yaml = yamlMapper.writeValueAsString(fileResource);
@@ -98,14 +110,14 @@ public class FileWriterImpl implements FileWriter {
         }
     }
 
-    private void collectDescriptions(Class<?> clazz, String basePath, Map<String, String> out, Set<Class<?>> visited) {
+    private void collectDescriptions(Class<?> clazz, String basePath, Map<String, String> out, Set<Class<?>> visited, boolean isHytale) {
         if (clazz == null || visited.contains(clazz)) return;
         visited.add(clazz);
 
         for (Field field : clazz.getDeclaredFields()) {
             if (Modifier.isStatic(field.getModifiers())) continue;
 
-            String propName = field.getName();
+            String propName = PropertyNamingStrategies.SNAKE_CASE.nameForField(null, null, field.getName());
             JsonProperty jsonProperty = field.getAnnotation(JsonProperty.class);
             if (jsonProperty != null && jsonProperty.value() != null && !jsonProperty.value().isEmpty()) propName = jsonProperty.value();
 
@@ -114,7 +126,7 @@ public class FileWriterImpl implements FileWriter {
             JsonPropertyDescription propertyDescription = field.getAnnotation(JsonPropertyDescription.class);
             if (propertyDescription != null && propertyDescription.value() != null && !propertyDescription.value().isEmpty()) {
                 String comment = propertyDescription.value().trim();
-                if (platformServerAdapter.get().getPlatformType() == PlatformType.HYTALE) {
+                if (isHytale) {
                     comment = Strings.CS.replace(comment, "/docs/", "/docs/hytale/");
                 }
 
@@ -123,9 +135,11 @@ public class FileWriterImpl implements FileWriter {
 
             Class<?> classField = field.getType();
             if (isUserType(classField)) {
-                collectDescriptions(classField, path, out, visited);
+                collectDescriptions(classField, path, out, visited, isHytale);
             }
         }
+
+        visited.remove(clazz);
     }
 
     private boolean isUserType(Class<?> t) {

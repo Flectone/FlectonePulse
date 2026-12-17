@@ -1,5 +1,6 @@
 package net.flectone.pulse.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import lombok.Builder;
 import lombok.With;
@@ -26,6 +27,10 @@ public record Config(
         @JsonPropertyDescription(" Don't change it if you don't know what it is")
         String server,
         String version,
+
+        @JsonPropertyDescription(" https://flectone.net/pulse/docs/api/addons")
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        Map<String, Object> addons,
 
         @JsonPropertyDescription(" https://flectone.net/pulse/docs/config/language")
         Language language,

@@ -7,6 +7,7 @@ import net.flectone.pulse.constant.DatabaseType;
 import net.flectone.pulse.constant.HookType;
 import net.flectone.pulse.dispatcher.EventDispatcher;
 import net.flectone.pulse.exception.ReloadException;
+import net.flectone.pulse.file.AddonFileProcessor;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.logging.filter.LogFilter;
@@ -47,6 +48,11 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // call enable init event
         EnableEvent enableInitEvent = eventDispatcher.dispatch(new EnableEvent(EnableEvent.Type.INIT, instance));
         if (enableInitEvent.cancelled()) return;
+
+        // register addons and merge their config sections once
+        AddonRegistry addonRegistry = instance.get(AddonRegistry.class);
+        addonRegistry.registerAll();
+        instance.get(AddonFileProcessor.class).initialize();
 
         // get configs
         FileFacade fileFacade = instance.get(FileFacade.class);
@@ -101,6 +107,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // reload head text render
         instance.get(HeadTextRender.class).reload();
 
+        // enable addons after core modules and configs are ready
+        addonRegistry.onEnable();
+
         // call enable ready event
         EnableEvent enableReadyEvent = eventDispatcher.dispatch(new EnableEvent(EnableEvent.Type.READY, instance));
         if (enableReadyEvent.cancelled()) return;
@@ -130,11 +139,14 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // remove all head texts
         instance.get(HeadTextRender.class).removeAll();
 
-        // disable task scheduler (it can no longer be used on disable)
-        instance.get(TaskScheduler.class).shutdown();
-
         // close all open inventories
         instance.hook(HookType.CLOSE_UIS);
+
+        // unregister addons while core services and scheduler are still active
+        instance.get(AddonRegistry.class).unregisterAll();
+
+        // disable task scheduler (it can no longer be used on disable)
+        instance.get(TaskScheduler.class).shutdown();
 
         // disable all modules
         instance.get(ModuleController.class).terminate();
@@ -200,6 +212,10 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
 
         // get module controller
         ModuleController moduleController = instance.get(ModuleController.class);
+
+        // disable addons before modules and listeners clear
+        AddonRegistry addonRegistry = instance.get(AddonRegistry.class);
+        addonRegistry.onDisable();
 
         // reload modules and their children
         moduleController.terminate();
@@ -327,6 +343,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
 
         // reload head text render
         instance.get(HeadTextRender.class).reload();
+
+        // re-enable addons with reloaded configs
+        addonRegistry.onEnable();
 
         // end reload event
         ReloadEvent endReloadEvent = eventDispatcher.dispatch(reloadListeners, new ReloadEvent(instance, ReloadEvent.Type.END, reloadException));

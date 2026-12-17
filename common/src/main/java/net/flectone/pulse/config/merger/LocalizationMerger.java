@@ -18,6 +18,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(config = MapstructMergerConfig.class)
 public interface LocalizationMerger {
 
+    @Mapping(target = "addons", expression = "java(source.addons())")
     @Mapping(target = "time", expression = "java(mergeTime(target.build().time().toBuilder(), source.time()))")
     @Mapping(target = "command", expression = "java(mergeCommand(target.build().command().toBuilder(), source.command()))")
     @Mapping(target = "integration", expression = "java(mergeIntegration(target.build().integration().toBuilder(), source.integration()))")
