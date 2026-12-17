@@ -36,7 +36,7 @@ import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
-import org.apache.commons.text.StringEscapeUtils;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,6 +46,8 @@ import java.util.regex.Pattern;
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class ReplacementModuleImpl implements ReplacementModule {
+
+    private static final Pattern REPLACEMENT_TAG_PATTERN = Pattern.compile("(\\\\*)(<replacement)", Pattern.CASE_INSENSITIVE);
 
     private final Map<String, Pattern> triggerPatterns = new ConcurrentHashMap<>();
 
@@ -120,7 +122,15 @@ public class ReplacementModuleImpl implements ReplacementModule {
         String contextMessage = messageContext.message();
         if (StringUtils.isEmpty(contextMessage)) return messageContext;
 
-        return messageContext.withMessage(messageCache.get(contextMessage, _ -> processMessage(sender, contextMessage)));
+        String message = messageContext.isFlag(MessageFlag.PLAYER_MESSAGE)
+                ? escapeReplacementTag(contextMessage)
+                : contextMessage;
+
+        if (sender.isUnknown()) {
+            return messageContext.withMessage(processMessage(sender, message));
+        }
+
+        return messageContext.withMessage(messageCache.get(message, _ -> processMessage(sender, message)));
     }
 
     @Override
@@ -139,7 +149,7 @@ public class ReplacementModuleImpl implements ReplacementModule {
             List<String> values = new ArrayList<>();
             while (argumentQueue.hasNext()) {
                 Tag.Argument groupArg = argumentQueue.pop();
-                values.add(StringEscapeUtils.unescapeJava(groupArg.value()));
+                values.add(groupArg.value());
             }
 
             String original = values.isEmpty() ? "" : values.removeLast();
@@ -256,24 +266,51 @@ public class ReplacementModuleImpl implements ReplacementModule {
     }
 
     private String buildReplacement(String name, Matcher matcher, boolean isUrl) {
-        StringBuilder stringBuilder = new StringBuilder("<replacement:'").append(name);
+        StringBuilder stringBuilder = new StringBuilder("<replacement:\"").append(escapeTagArgument(name));
         for (int i = 1; i <= matcher.groupCount(); i++) {
             String groupText = matcher.group(i);
+            if (groupText == null) {
+                groupText = "";
+            }
+
             stringBuilder
-                    .append("':'")
-                    .append(StringEscapeUtils.escapeJava(
+                    .append("\":\"")
+                    .append(escapeTagArgument(
                             isUrl ? urlFormatter.escapeAmpersand(groupText) : groupText
                     ));
         }
 
         String original = matcher.group();
         stringBuilder
-                .append("':'")
-                .append(StringEscapeUtils.escapeJava(
+                .append("\":\"")
+                .append(escapeTagArgument(
                         isUrl ? urlFormatter.escapeAmpersand(original) : original
                 ));
 
-        return stringBuilder.append("'>").toString();
+        return stringBuilder.append("\">").toString();
+    }
+
+    private String escapeTagArgument(@Nullable String text) {
+        if (text == null) return "";
+
+        return StringUtils.replaceEach(text, new String[]{"\\", "\""}, new String[]{"\\\\", "\\\""});
+    }
+
+    private String escapeReplacementTag(String message) {
+        Matcher matcher = REPLACEMENT_TAG_PATTERN.matcher(message);
+        if (!matcher.find()) return message;
+
+        StringBuilder result = new StringBuilder();
+        do {
+            String backslashes = matcher.group(1);
+            String replacement = backslashes.length() % 2 == 0
+                    ? backslashes + "\\" + matcher.group(2)
+                    : matcher.group();
+            matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+        } while (matcher.find());
+        matcher.appendTail(result);
+
+        return result.toString();
     }
 
     private boolean isUrl(String name) {
@@ -294,7 +331,7 @@ public class ReplacementModuleImpl implements ReplacementModule {
                 .build()
         );
 
-        int length = Math.max(1, componentSerializer.toPlain(messagePipeline.build(MessageContext.builder()
+        int length = Math.clamp(componentSerializer.toPlain(messagePipeline.build(MessageContext.builder()
                 .module(this.name())
                 .sender(messageContext.sender())
                 .receiver(messageContext.receiver())
@@ -302,10 +339,10 @@ public class ReplacementModuleImpl implements ReplacementModule {
                 .flags(messageContext.flags())
                 .flags(
                         new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.ITEM_DETECTION},
-                        new boolean[]{false, false} // we don't need to double format "|| %item% ||"
+                        new boolean[]{true, false} // we don't need to double format "|| %item% ||"
                 )
                 .build()
-        )).length());
+        )).length(), 1, 256);
 
         Localization.Message.Format.Replacement replacement = localization(messageContext.receiver());
         String symbols = StringUtils.repeat(replacement.spoilerSymbol(), length);
@@ -525,6 +562,9 @@ public class ReplacementModuleImpl implements ReplacementModule {
         url = urlFormatter.toASCII(urlFormatter.unescapeAmpersand(url));
         if (url.isEmpty()) return originalTag(original);
         if (messageContext.receiver().isUnknown() || messageContext.receiver().isConsole() || !messageContext.isFlag(MessageFlag.URL_PROCESSING)) return originalTag(original);
+
+        Pattern imagePattern = triggerPatterns.get("image");
+        if (imagePattern != null && !imagePattern.matcher(url).find()) return originalTag(original);
 
         Component componentPixels = createImageComponent(url);
 

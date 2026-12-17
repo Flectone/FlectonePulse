@@ -114,13 +114,14 @@ public class PaddingModuleImpl implements PaddingModule {
             String paddingText = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
 
             Localization.Message.Format.Padding.Value paddingLocalization = localization(messageContext.receiver()).values().get(paddingName);
-            if (paddingLocalization == null) {
+            boolean fromLocalization = paddingLocalization != null;
+            if (!fromLocalization) {
                 String start = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
                 String end = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
                 paddingLocalization = new Localization.Message.Format.Padding.Value(" ", start, end);
             }
 
-            return createPaddingTag(messageContext, paddingName, paddingText, paddingValue, paddingLocalization);
+            return createPaddingTag(messageContext, paddingName, paddingText, paddingValue, paddingLocalization, fromLocalization);
         }));
     }
 
@@ -132,14 +133,15 @@ public class PaddingModuleImpl implements PaddingModule {
         OptionalInt paddingLength = argumentQueue.pop().asInt();
         if (paddingLength.isEmpty()) return Optional.empty();
 
-        String paddingName = paddingLength + "_" + type.name().toLowerCase();
+        String paddingName = paddingLength.getAsInt() + "_" + type.name().toLowerCase();
         String paddingText = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
         String start = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
         String end = argumentQueue.hasNext() ? argumentQueue.pop().value() : "";
 
         return Optional.of(createPaddingTag(messageContext, paddingName, paddingText,
                 new Message.Format.Padding.Value(type, paddingLength.getAsInt()),
-                new Localization.Message.Format.Padding.Value(" ", start, end)
+                new Localization.Message.Format.Padding.Value(" ", start, end),
+                false
         ));
     }
 
@@ -148,9 +150,10 @@ public class PaddingModuleImpl implements PaddingModule {
                                  @NonNull String paddingName,
                                  @NonNull String paddingText,
                                  Message.Format.Padding.@NonNull Value paddingValue,
-                                 Localization.Message.Format.Padding.@NonNull Value paddingLocalization) {
+                                 Localization.Message.Format.Padding.@NonNull Value paddingLocalization,
+                                 boolean fromLocalization) {
         if (!messageContext.isFlag(MessageFlag.PADDING_MODULE)) return Tag.preProcessParsed(paddingText);
-        if (!permissionChecker.check(messageContext.receiver(), permission().values().get(paddingName))) return MessagePipeline.ReplacementTag.emptyTag();
+        if (!permissionChecker.check(messageContext.sender(), permission().values().get(paddingName))) return MessagePipeline.ReplacementTag.emptyTag();
 
         String symbol = paddingLocalization.symbol() != null ? paddingLocalization.symbol() : " ";
         String start = paddingLocalization.start() != null ? paddingLocalization.start() : "";
@@ -164,13 +167,39 @@ public class PaddingModuleImpl implements PaddingModule {
         String leftSymbols = symbol.repeat(paddingCount.getLeft());
         String rightSymbols = symbol.repeat(paddingCount.getRight());
 
+        if (messageContext.isFlag(MessageFlag.PLAYER_MESSAGE) && fromLocalization) {
+            Component paddingComponent = messagePipeline.build(MessageContext.builder()
+                    .module(this.name())
+                    .sender(messageContext.sender())
+                    .receiver(messageContext.receiver())
+                    .message(paddingText)
+                    .flags(messageContext.flags())
+                    .flag(MessageFlag.PADDING_MODULE, false)
+                    .build()
+            );
+
+            return Tag.inserting(messagePipeline.build(MessageContext.builder()
+                    .module(this.name())
+                    .sender(messageContext.sender())
+                    .receiver(messageContext.receiver())
+                    .message(start + leftSymbols + "<padding_text>" + rightSymbols + end)
+                    .flags(messageContext.flags())
+                    .flags(
+                            new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.PADDING_MODULE},
+                            new boolean[]{false, false}
+                    )
+                    .tagResolver(messagePipeline.resolver("padding_text", paddingComponent))
+                    .build()
+            ));
+        }
+
         return Tag.inserting(messagePipeline.build(MessageContext.builder()
                 .module(this.name())
                 .sender(messageContext.sender())
                 .receiver(messageContext.receiver())
                 .message(start + leftSymbols + paddingText + rightSymbols + end)
                 .flags(messageContext.flags())
-                .flag(MessageFlag.PLAYER_MESSAGE, false)
+                .flag(MessageFlag.PADDING_MODULE, false)
                 .build()
         ));
     }

@@ -44,6 +44,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class QuestionAnswerModuleImpl implements QuestionAnswerModule {
 
+    private static final Pattern QUESTION_TAG_PATTERN = Pattern.compile("(\\\\*)(<question)", Pattern.CASE_INSENSITIVE);
+
     private final Map<String, Pattern> patternMap = new ConcurrentHashMap<>();
 
     private final FileFacade fileFacade;
@@ -113,7 +115,7 @@ public class QuestionAnswerModuleImpl implements QuestionAnswerModule {
         if (moduleController.isDisabledFor(this, sender)) return messageContext;
 
         String contextMessage = messageContext.message();
-        StringBuilder result = new StringBuilder(contextMessage);
+        StringBuilder result = new StringBuilder(escapeQuestionTag(contextMessage));
 
         for (Map.Entry<String, Pattern> entry : patternMap.entrySet()) {
             Permission.Message.Format.QuestionAnswer.Question questionPermission = permission().questions().get(entry.getKey());
@@ -123,9 +125,11 @@ public class QuestionAnswerModuleImpl implements QuestionAnswerModule {
             if (!matcher.find()) continue;
 
             Message.Format.QuestionAnswer.Question question = config().questions().get(entry.getKey());
-            if (question != null
-                    && (questionPermission != null && !permissionChecker.check(sender, questionPermission.cooldownBypass()))
-                    && cooldownChecker.check(sender.uuid(), question.cooldown(), this.getClass().getName() + entry.getKey())) continue;
+            if (question == null) continue;
+            if (question.range().is(Range.Type.PLAYER) && !sender.equals(messageContext.receiver())) continue;
+            if (questionPermission != null
+                    && !permissionChecker.check(sender, questionPermission.cooldownBypass())
+                    && cooldownChecker.check(sender.uuid(), question.cooldown(), this.getClass().getName() + entry.getKey() + ":" + messageContext.receiver().uuid())) continue;
 
             result.append("<question:'").append(entry.getKey()).append("'>");
         }
@@ -162,6 +166,8 @@ public class QuestionAnswerModuleImpl implements QuestionAnswerModule {
         if (!(receiver instanceof FPlayer fReceiver)) return;
 
         Permission.Message.Format.QuestionAnswer.Question questionPermission = permission().questions().get(question);
+        if (questionPermission != null && !permissionChecker.check(sender, questionPermission)) return;
+
         Pair<Sound, PermissionSetting> sound = Pair.of(questionMessage.sound(), questionPermission == null ? null : questionPermission.sound());
 
         taskScheduler.runAsyncLater(() -> messageDispatcher.dispatch(EventMetadata.builder()
@@ -182,5 +188,22 @@ public class QuestionAnswerModuleImpl implements QuestionAnswerModule {
                 )
                 .build()
         ), 1L);
+    }
+
+    private String escapeQuestionTag(String message) {
+        Matcher matcher = QUESTION_TAG_PATTERN.matcher(message);
+        if (!matcher.find()) return message;
+
+        StringBuilder result = new StringBuilder();
+        do {
+            String backslashes = matcher.group(1);
+            String replacement = backslashes.length() % 2 == 0
+                    ? backslashes + "\\" + matcher.group(2)
+                    : matcher.group();
+            matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+        } while (matcher.find());
+        matcher.appendTail(result);
+
+        return result.toString();
     }
 }
