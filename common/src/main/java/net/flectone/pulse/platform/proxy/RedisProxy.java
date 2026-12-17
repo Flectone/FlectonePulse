@@ -4,6 +4,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
+import io.lettuce.core.api.StatefulRedisConnection;
 import io.lettuce.core.codec.ByteArrayCodec;
 import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import io.lettuce.core.pubsub.api.async.RedisPubSubAsyncCommands;
@@ -30,8 +31,9 @@ public class RedisProxy implements Proxy {
     private final LazyInstance<RedisProxyListener> redisListener;
     private final SystemVariableResolver systemVariableResolver;
 
-    private RedisClient redisClient;
-    private StatefulRedisPubSubConnection<byte[], byte[]> pubSubConnection;
+    private volatile RedisClient redisClient;
+    private volatile StatefulRedisPubSubConnection<byte[], byte[]> pubSubConnection;
+    private volatile StatefulRedisConnection<byte[], byte[]> publishConnection;
 
     public Config.Proxy.Redis config() {
         return fileFacade.config().proxy().redis();
@@ -44,37 +46,47 @@ public class RedisProxy implements Proxy {
                 || database == DatabaseType.MARIADB
                 || database == DatabaseType.POSTGRESQL;
 
-        return config().enable() && serverDatabase && pubSubConnection != null && pubSubConnection.isOpen();
+        StatefulRedisPubSubConnection<byte[], byte[]> currentPubSub = this.pubSubConnection;
+        StatefulRedisConnection<byte[], byte[]> currentPublish = this.publishConnection;
+
+        return config().enable()
+                && serverDatabase
+                && currentPubSub != null && currentPubSub.isOpen()
+                && currentPublish != null && currentPublish.isOpen();
     }
 
     @Override
     public void onEnable() {
-        if (pubSubConnection != null) {
-            pubSubConnection.close();
-        }
+        onDisable();
 
         RedisURI.Builder uriBuilder = RedisURI.builder()
                 .withHost(config().host())
                 .withPort(config().port())
                 .withSsl(config().ssl());
 
-        if (!config().user().isEmpty() && !config().password().isEmpty()) {
-            uriBuilder.withAuthentication(
-                    systemVariableResolver.substituteEnvVars(config().user()),
-                    systemVariableResolver.substituteEnvVars(config().password())
-            );
+        if (!config().password().isEmpty()) {
+            String password = systemVariableResolver.substituteEnvVars(config().password());
+            if (!config().user().isEmpty()) {
+                uriBuilder.withAuthentication(
+                        systemVariableResolver.substituteEnvVars(config().user()),
+                        password
+                );
+            } else {
+                uriBuilder.withPassword(password.toCharArray());
+            }
         }
 
-        this.redisClient = RedisClient.create(uriBuilder.build());
-        this.pubSubConnection = redisClient.connectPubSub(new ByteArrayCodec());
-
         try {
+            this.redisClient = RedisClient.create(uriBuilder.build());
+            this.pubSubConnection = redisClient.connectPubSub(new ByteArrayCodec());
+            this.publishConnection = redisClient.connect(new ByteArrayCodec());
+
+            pubSubConnection.addListener(redisListener.get());
+
             RedisPubSubAsyncCommands<byte[], byte[]> async = pubSubConnection.async();
             for (ModuleName tag : ModuleName.values()) {
                 async.subscribe(tag.name().getBytes(StandardCharsets.UTF_8));
             }
-
-            pubSubConnection.addListener(redisListener.get());
 
             fLogger.info("Redis (Lettuce) connected");
         } catch (Exception e) {
@@ -85,20 +97,46 @@ public class RedisProxy implements Proxy {
 
     @Override
     public void onDisable() {
-        if (pubSubConnection != null) {
-            pubSubConnection.close();
+        StatefulRedisConnection<byte[], byte[]> currentPublish = this.publishConnection;
+        this.publishConnection = null;
+        if (currentPublish != null) {
+            try {
+                currentPublish.close();
+            } catch (Exception e) {
+                fLogger.warning(e);
+            }
         }
 
-        if (redisClient != null) {
-            redisClient.shutdown();
+        StatefulRedisPubSubConnection<byte[], byte[]> currentPubSub = this.pubSubConnection;
+        this.pubSubConnection = null;
+        if (currentPubSub != null) {
+            try {
+                currentPubSub.close();
+            } catch (Exception e) {
+                fLogger.warning(e);
+            }
+        }
+
+        RedisClient currentClient = this.redisClient;
+        this.redisClient = null;
+        if (currentClient != null) {
+            try {
+                currentClient.shutdown();
+            } catch (Exception e) {
+                fLogger.warning(e);
+            }
         }
     }
 
     @Override
     public boolean sendMessage(@NonNull FEntity sender, @NonNull ModuleName tag, byte @NonNull [] message) {
+        if (tag == ModuleName.PLAYER_CONNECTED) return false;
         if (!isEnable()) return false;
 
-        pubSubConnection.async().publish(
+        StatefulRedisConnection<byte[], byte[]> currentPublish = this.publishConnection;
+        if (currentPublish == null || !currentPublish.isOpen()) return false;
+
+        currentPublish.async().publish(
                 tag.name().getBytes(StandardCharsets.UTF_8),
                 message
         );
