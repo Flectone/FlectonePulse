@@ -115,7 +115,7 @@ public class FadingModuleImpl implements FadingModule {
     }
 
     private String garble(@NonNull String message, double ratio, @NonNull String symbol) {
-        if (ratio <= 0 || message.isEmpty()) return message;
+        if (ratio <= 0 || message.isEmpty() || symbol.isEmpty()) return message;
 
         char placeholderChar = symbol.charAt(0);
         char[] chars = message.toCharArray();

@@ -111,7 +111,7 @@ public class TranslateModuleImpl implements TranslateModule {
 
             String action = localization(receiver).action();
             action = Strings.CS.replaceOnce(action, "<language>", firstLang);
-            action = Strings.CS.replaceOnce(action, "<language>", secondLang == null ? "ru_ru" : secondLang);
+            action = Strings.CS.replaceOnce(action, "<language>", secondLang == null ? fileFacade.config().language().type() : secondLang);
             action = Strings.CS.replace(action, "<message>", saveMessage(stringContext.string()).toString());
 
             return Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()

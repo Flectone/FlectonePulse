@@ -44,6 +44,11 @@ public class AnimationModuleImpl implements AnimationModule {
     }
 
     @Override
+    public void onDisable() {
+        animationCache.invalidateAll();
+    }
+
+    @Override
     public Localization.Message.Format.Animation localization(FPlayer fPlayer) {
         return fileFacade.localization(socialService.getSetting(fPlayer, SettingText.LOCALE)).message().format().animation();
     }

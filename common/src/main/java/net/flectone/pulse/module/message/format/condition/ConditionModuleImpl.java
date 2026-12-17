@@ -122,7 +122,7 @@ public class ConditionModuleImpl implements ConditionModule {
                     double number = Double.parseDouble(buildCriteriaString(fPlayer, fReceiver, criteria.value(), flags));
 
                     String key = null;
-                    double maxNumber = -Double.MIN_VALUE;
+                    double maxNumber = Double.NEGATIVE_INFINITY;
 
                     for (String configKey : values.keySet()) {
                         if ("default".equalsIgnoreCase(configKey)) continue;

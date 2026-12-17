@@ -145,6 +145,10 @@ public class AfkModuleImpl implements AfkModule {
             return;
         }
 
+        if ("quit".equals(action)) {
+            playersCoordinates.remove(fPlayer.uuid());
+        }
+
         // base module checks
         if (moduleController.isDisabledFor(this, fPlayer)) return;
 
@@ -160,6 +164,8 @@ public class AfkModuleImpl implements AfkModule {
 
     @Override
     public synchronized void addAfk(FPlayer fPlayer) {
+        if (socialService.getSetting(fPlayer, SettingText.AFK_SUFFIX) != null) return;
+
         addAfkSetting(fPlayer);
         sendAfkMessage(fPlayer, true);
     }
@@ -170,7 +176,7 @@ public class AfkModuleImpl implements AfkModule {
         if (StringUtils.isEmpty(socialService.getSetting(fPlayer, SettingText.AFK_SUFFIX))) return 0;
 
         Pair<Long, PlatformPlayerAdapter.Coordinates> timeCoordinates = playersCoordinates.get(fPlayer.uuid());
-        return timeCoordinates != null ? (int) (System.currentTimeMillis() - timeCoordinates.getLeft()) / 1000 : 0;
+        return timeCoordinates != null ? (int) ((System.currentTimeMillis() - timeCoordinates.getLeft()) / 1000L) : 0;
     }
 
     @NonNull
@@ -237,22 +243,19 @@ public class AfkModuleImpl implements AfkModule {
             return;
         }
 
-        if (!timeCoordinates.getRight().equals(coordinates)) {
-            playersCoordinates.put(fPlayer.uuid(), Pair.of(timeCoordinates.getLeft(), platformPlayerAdapter.getCoordinates(fPlayer)));
+        if (!coordinates.equals(timeCoordinates.getRight())) {
+            playersCoordinates.put(fPlayer.uuid(), Pair.of(timeCoordinates.getLeft(), coordinates));
         }
 
-        // skip afk players
         if (socialService.getSetting(fPlayer, SettingText.AFK_SUFFIX) != null) return;
-
-        // skip not full afk players
         if (currentTime - timeCoordinates.getLeft() < config().delay() * TimeFormatter.MULTIPLIER) return;
 
-        // update afk suffix
         addAfkSetting(fPlayer);
         sendAfkMessage(fPlayer, true);
     }
 
     private boolean isSameCoordinates(PlatformPlayerAdapter.Coordinates first, PlatformPlayerAdapter.Coordinates second) {
+        if (first == null || second == null) return false;
         return first.equals(second) || first.distance(second) <= config().radius();
     }
 

@@ -252,10 +252,12 @@ public class ChatModuleImpl implements ChatModule {
         Permission.Message.Chat.Type chatPermission = permission().types().get(returnedChatName);
 
         // if that chat *does* have a trigger, return it
-        if (playerChat != null && !StringUtils.isEmpty(playerChat.trigger())) {
+        if (playerChat != null && playerChat.enable() && !StringUtils.isEmpty(playerChat.trigger()) && permissionChecker.check(fPlayer, chatPermission)) {
             return new Chat(returnedChatName, playerChat, chatPermission);
         }
 
+        playerChat = null;
+        returnedChatName = null;
         int priority = Integer.MIN_VALUE;
 
         for (Map.Entry<String, Message.Chat.Type> entry : config().types().entrySet()) {

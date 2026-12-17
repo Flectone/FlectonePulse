@@ -59,6 +59,7 @@ public class SwearModuleImpl implements SwearModule {
             try {
                 combinedPattern = Pattern.compile(String.join("|", config().trigger()));
             } catch (PatternSyntaxException e) {
+                combinedPattern = null;
                 fLogger.warning(e);
             }
         }
@@ -111,7 +112,7 @@ public class SwearModuleImpl implements SwearModule {
         String formattedMessage = messageCache.get(message, _ -> replace(message));
 
         if (messageContext.isFlag(MessageFlag.VIOLATION_PROCESSING) && config().violationLimit() > 0
-                && messageContext.receiver().equals(messageContext.sender()) && !formattedMessage.trim().equals(message)) {
+                && messageContext.receiver().equals(messageContext.sender()) && !formattedMessage.trim().equals(message.trim())) {
             moderationService.addViolation(sender.uuid(), this, config());
 
             // same message must be processed again to count violation

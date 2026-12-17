@@ -79,6 +79,7 @@ public class BubbleModuleImpl implements BubbleModule {
             try {
                 disallowedPredicate = Pattern.compile(config().disallowedInput()).asMatchPredicate();
             } catch (PatternSyntaxException e) {
+                disallowedPredicate = null;
                 fLogger.warning(e);
             }
         }

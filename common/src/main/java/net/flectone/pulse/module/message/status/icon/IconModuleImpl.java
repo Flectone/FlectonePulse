@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Singleton
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
@@ -38,7 +39,7 @@ public class IconModuleImpl implements IconModule {
     private final @Named("projectPath") Path projectPath;
     private final @Named("imagePath") Path iconPath;
 
-    private int index;
+    private final AtomicInteger index = new AtomicInteger();
 
     @Override
     public void onEnable() {
@@ -48,6 +49,7 @@ public class IconModuleImpl implements IconModule {
     @Override
     public void onDisable() {
         iconList.clear();
+        index.set(0);
     }
 
     public void initIcons() {
@@ -85,16 +87,15 @@ public class IconModuleImpl implements IconModule {
     @Override
     public @Nullable String next(FPlayer fPlayer) {
         if (moduleController.isDisabledFor(this, fPlayer)) return null;
-        if (iconList.isEmpty()) return null;
 
-        if (config().random()) {
-            index = randomGenerator.nextInt(0, iconList.size());
-        } else {
-            index++;
-            index = index % iconList.size();
-        }
+        List<String> icons = List.copyOf(iconList);
+        if (icons.isEmpty()) return null;
 
-        return iconList.get(index);
+        int nextIndex = config().random()
+                ? randomGenerator.nextInt(0, icons.size())
+                : Math.floorMod(index.getAndIncrement(), icons.size());
+
+        return icons.get(nextIndex);
     }
 
     @Override
