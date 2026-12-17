@@ -19,7 +19,8 @@ public record DriverBackedDataSource(
 
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
-        Properties connectionProperties = new Properties(this.properties);
+        Properties connectionProperties = new Properties();
+        connectionProperties.putAll(this.properties);
         connectionProperties.setProperty("user", username);
         connectionProperties.setProperty("password", password);
         return driver.connect(jdbcUrl, connectionProperties);

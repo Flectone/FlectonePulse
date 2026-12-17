@@ -215,11 +215,8 @@ public class DatabaseImpl implements Database {
     }
 
     private String h2ConnectionURL() {
-        return "jdbc:h2:file:./" +
-                projectPath +
-                File.separator +
-                systemVariableResolver.substituteEnvVars(config().name()) + ".h2" +
-                ";TRACE_LEVEL_FILE=0;DB_CLOSE_DELAY=-1;MODE=MySQL";
+        Path databasePath = projectPath.toAbsolutePath().normalize().resolve(systemVariableResolver.substituteEnvVars(config().name()) + ".h2");
+        return "jdbc:h2:file:" + databasePath + ";TRACE_LEVEL_FILE=0;DB_CLOSE_DELAY=-1;MODE=MySQL";
     }
 
     private Path h2DatabaseFile() {
@@ -245,16 +242,10 @@ public class DatabaseImpl implements Database {
 
                 properties.setProperty("user", systemVariableResolver.substituteEnvVars(config().user()));
                 properties.setProperty("password", systemVariableResolver.substituteEnvVars(config().password()));
-                hikariConfig.addDataSourceProperty("prepStmtCacheSize", "250");
-                hikariConfig.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
+                properties.setProperty("preparedStatementCacheQueries", "250");
+                properties.setProperty("preparedStatementCacheSizeMiB", "5");
             }
-            case H2 -> {
-                connectionURL = h2ConnectionURL();
-
-                hikariConfig.addDataSourceProperty("cachePrepStmts", "true");
-                hikariConfig.addDataSourceProperty("prepStmtCacheSize", "250");
-                hikariConfig.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
-            }
+            case H2 -> connectionURL = h2ConnectionURL();
             case SQLITE -> {
                 connectionURL = connectionURL +
                         projectPath.toString() +
@@ -262,12 +253,13 @@ public class DatabaseImpl implements Database {
                         systemVariableResolver.substituteEnvVars(config().name()) +
                         ".db";
 
-                hikariConfig.addDataSourceProperty("busy_timeout", 30000);
-                hikariConfig.addDataSourceProperty("journal_mode", "WAL");
-                hikariConfig.addDataSourceProperty("synchronous", "NORMAL");
-                hikariConfig.addDataSourceProperty("journal_size_limit", "6144000");
+                properties.setProperty("busy_timeout", "30000");
+                properties.setProperty("journal_mode", "WAL");
+                properties.setProperty("synchronous", "NORMAL");
+                properties.setProperty("journal_size_limit", "6144000");
+                properties.setProperty("foreign_keys", "true");
             }
-            case MYSQL, MARIADB -> {
+            case MYSQL -> {
                 connectionURL = connectionURL +
                         "//" +
                         systemVariableResolver.substituteEnvVars(config().host()) +
@@ -279,25 +271,42 @@ public class DatabaseImpl implements Database {
 
                 properties.setProperty("user", systemVariableResolver.substituteEnvVars(config().user()));
                 properties.setProperty("password", systemVariableResolver.substituteEnvVars(config().password()));
-                hikariConfig.addDataSourceProperty("cachePrepStmts", "true");
-                hikariConfig.addDataSourceProperty("prepStmtCacheSize", "250");
-                hikariConfig.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
-                hikariConfig.addDataSourceProperty("useServerPrepStmts", "true");
-                hikariConfig.addDataSourceProperty("useLocalSessionState", "true");
-                hikariConfig.addDataSourceProperty("rewriteBatchedStatements", "true");
-                hikariConfig.addDataSourceProperty("cacheResultSetMetadata", "true");
-                hikariConfig.addDataSourceProperty("cacheServerConfiguration", "true");
-                hikariConfig.addDataSourceProperty("elideSetAutoCommits", "true");
-                hikariConfig.addDataSourceProperty("maintainTimeStats", "false");
-                hikariConfig.addDataSourceProperty("alwaysSendSetIsolation", "false");
-                hikariConfig.addDataSourceProperty("cacheCallableStmts", "true");
+                properties.setProperty("cachePrepStmts", "true");
+                properties.setProperty("prepStmtCacheSize", "250");
+                properties.setProperty("prepStmtCacheSqlLimit", "2048");
+                properties.setProperty("useServerPrepStmts", "true");
+                properties.setProperty("useLocalSessionState", "true");
+                properties.setProperty("rewriteBatchedStatements", "true");
+                properties.setProperty("cacheResultSetMetadata", "true");
+                properties.setProperty("cacheServerConfiguration", "true");
+                properties.setProperty("elideSetAutoCommits", "true");
+                properties.setProperty("maintainTimeStats", "false");
+                properties.setProperty("alwaysSendSetIsolation", "false");
+                properties.setProperty("cacheCallableStmts", "true");
+            }
+            case MARIADB -> {
+                connectionURL = connectionURL +
+                        "//" +
+                        systemVariableResolver.substituteEnvVars(config().host()) +
+                        ":" +
+                        systemVariableResolver.substituteEnvVars(config().port()) +
+                        "/" +
+                        systemVariableResolver.substituteEnvVars(config().name()) +
+                        config().parameters();
+
+                properties.setProperty("user", systemVariableResolver.substituteEnvVars(config().user()));
+                properties.setProperty("password", systemVariableResolver.substituteEnvVars(config().password()));
+                properties.setProperty("cachePrepStmts", "true");
+                properties.setProperty("prepStmtCacheSize", "250");
+                properties.setProperty("useServerPrepStmts", "true");
+                properties.setProperty("useBulkStmts", "true");
             }
             default -> throw new UnsupportedDatabaseOperationException();
         }
 
         Config.Database.PoolSettings poolSettings = config().poolSettings();
-        hikariConfig.setMaximumPoolSize(poolSettings.maxSize());
-        hikariConfig.setMinimumIdle(poolSettings.minIdle());
+        hikariConfig.setMaximumPoolSize(config().type() == DatabaseType.SQLITE ? 1 : poolSettings.maxSize());
+        hikariConfig.setMinimumIdle(config().type() == DatabaseType.SQLITE ? 1 : poolSettings.minIdle());
         hikariConfig.setMaxLifetime(poolSettings.maxLifetime());
         hikariConfig.setKeepaliveTime(poolSettings.keepaliveTime());
         hikariConfig.setConnectionTimeout(poolSettings.connectionTimeout());
@@ -309,29 +318,29 @@ public class DatabaseImpl implements Database {
     }
 
     private void executeSQLFile(InputStream inputStream) throws IOException {
-        String sql = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+        if (inputStream == null) return;
 
+        String sql = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
         String[] statements = sql.split(";");
 
-        for (String statement : statements) {
-            String trimmed = statement.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("--")) continue;
+        getJdbi().useHandle(handle -> {
+            for (String statement : statements) {
+                String trimmed = statement.trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("--")) continue;
 
-            String finalStatement = trimmed + ";";
-            getJdbi().useHandle(handle -> {
                 try {
-                    handle.execute(finalStatement);
+                    handle.execute(trimmed + ";");
                 } catch (Exception e) {
-                    // skip migration errors
-                    if (!e.getMessage().contains("Duplicate key")
-                            && !e.getMessage().contains("already exists")
-                            && !e.getMessage().contains("Incorrect prefix key")
-                            && !e.getMessage().contains("key was too long")) {
+                    String message = e.getMessage();
+                    if (message == null || (!message.contains("Duplicate key")
+                            && !message.contains("already exists")
+                            && !message.contains("Incorrect prefix key")
+                            && !message.contains("key was too long"))) {
                         throw e;
                     }
                 }
-            });
-        }
+            }
+        });
     }
 
     private void checkMigration() throws IOException {
@@ -357,8 +366,7 @@ public class DatabaseImpl implements Database {
     }
 
     private void migration(String version) {
-        try {
-            InputStream sqlFile = platformServerAdapter.getResource("sqls/migrations/" + version + ".sql");
+        try (InputStream sqlFile = platformServerAdapter.getResource("sqls/migrations/" + version + ".sql")) {
             executeSQLFile(sqlFile);
         } catch (IOException e) {
             fLogger.warning(e);
@@ -366,7 +374,9 @@ public class DatabaseImpl implements Database {
     }
 
     private void executeInitSQLDatabaseFile() throws IOException {
-        executeSQLFile(platformServerAdapter.getResource("sqls/" + config().type().name().toLowerCase() + ".sql"));
+        try (InputStream sqlFile = platformServerAdapter.getResource("sqls/" + config().type().name().toLowerCase() + ".sql")) {
+            executeSQLFile(sqlFile);
+        }
     }
 
 }

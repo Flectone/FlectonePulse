@@ -72,7 +72,7 @@ public class H2StoreMigrator {
         Path backupFile = moveToBackup(databaseFile, storeFormat);
 
         try {
-            runScript(driver, connectionURL, dumpFile);
+            runScript(driver, connectionURL, dumpFile, storeFormat);
         } catch (Exception e) {
             restore(databaseFile, backupFile);
 
@@ -109,8 +109,13 @@ public class H2StoreMigrator {
         execute(legacyDriver, connectionURL, "SCRIPT TO '" + toSQLLiteral(dumpFile) + "' CHARSET 'UTF-8'");
     }
 
-    private void runScript(Driver driver, String connectionURL, Path dumpFile) throws SQLException {
-        execute(driver, connectionURL, "RUNSCRIPT FROM '" + toSQLLiteral(dumpFile) + "' CHARSET 'UTF-8'");
+    private void runScript(Driver driver, String connectionURL, Path dumpFile, int storeFormat) throws SQLException {
+        String sql = "RUNSCRIPT FROM '" + toSQLLiteral(dumpFile) + "' CHARSET 'UTF-8'";
+        if (storeFormat == 1) {
+            sql += " FROM_1X";
+        }
+
+        execute(driver, connectionURL, sql);
     }
 
     private void execute(Driver driver, String connectionURL, String sql) throws SQLException {

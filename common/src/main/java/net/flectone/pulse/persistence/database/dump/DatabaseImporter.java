@@ -299,7 +299,7 @@ public class DatabaseImporter {
 
     private void restartSequence(Handle handle, String tableName, long nextId) {
         // setval is a function, so postgres hands back a row and will not take an update
-        try (Query query = handle.createQuery("SELECT setval(pg_get_serial_sequence('" + tableName + "', '" + ID_COLUMN + "'), " + nextId + ", false)")) {
+        try (Query query = handle.createQuery("SELECT setval(pg_get_serial_sequence('`" + tableName + "`', '" + ID_COLUMN + "'), " + nextId + ", false)")) {
             query.mapTo(Long.class).findOne();
         }
     }

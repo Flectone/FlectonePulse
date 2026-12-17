@@ -27,7 +27,11 @@ public class DumpValueConverter {
 
         return switch (sqlType) {
             case Types.BOOLEAN, Types.BIT -> toBoolean(value, column);
-            case Types.TINYINT, Types.SMALLINT, Types.INTEGER -> toNumber(value, column).intValue();
+            case Types.TINYINT, Types.SMALLINT -> toNumber(value, column).intValue();
+            case Types.INTEGER -> {
+                long longValue = toNumber(value, column).longValue();
+                yield longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE ? (int) longValue : longValue;
+            }
             case Types.BIGINT -> toNumber(value, column).longValue();
             case Types.REAL, Types.FLOAT, Types.DOUBLE, Types.DECIMAL, Types.NUMERIC -> toNumber(value, column).doubleValue();
             default -> toText(value);
