@@ -35,7 +35,7 @@ public class MineskinIntegration implements FIntegration {
     private final TaskScheduler taskScheduler;
     @Getter private final FLogger fLogger;
 
-    private MineSkinClient client;
+    private volatile MineSkinClient client;
 
     @Override
     public String getIntegrationName() {
@@ -86,15 +86,21 @@ public class MineskinIntegration implements FIntegration {
     }
 
     private CompletableFuture<Frame> loadWithRetry(int x, int y, BufferedImage skinImage, String texture, int attempt) {
-        return client.queue()
+        MineSkinClient activeClient = client;
+        if (activeClient == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("MineSkin client is not initialized"));
+        }
+
+        return activeClient.queue()
                 .submit(GenerateRequest.upload(skinImage))
-                .thenCompose(queueResponse -> queueResponse.getJob().waitForCompletion(client))
-                .thenCompose(jobResponse -> jobResponse.getOrLoadSkin(client))
+                .thenCompose(queueResponse -> queueResponse.getJob().waitForCompletion(activeClient))
+                .thenCompose(jobResponse -> jobResponse.getOrLoadSkin(activeClient))
                 .thenApply(skin -> new Frame(x, y, skin.texture().data().value()))
                 .exceptionallyCompose(throwable -> {
                     Throwable cause = throwable instanceof CompletionException ? throwable.getCause() : throwable;
                     if (attempt < MAX_ATTEMPTS
                             && cause instanceof MineSkinRequestException
+                            && cause.getMessage() != null
                             && cause.getMessage().contains("rate limit")) {
                         long delay = 200L * (attempt + 1);
                         fLogger.warning("Texture %s | Frame [x=%d, y=%d] rate limited, retry in %ds...", texture, x, y, delay / 20L);

@@ -171,6 +171,8 @@ public class MinecraftPacketPlayerConnectionListener implements PacketListener {
     }
 
     private void persistAndDisposePlayer(UUID uuid) {
+        if (!FlectonePulseAPI.isDisabling() && platformPlayerAdapter.isOnline(uuid)) return;
+
         FPlayer fPlayer = fPlayerService.getFPlayer(uuid);
         if (!fPlayer.isOnline()) return;
 

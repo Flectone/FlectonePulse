@@ -82,26 +82,26 @@ public class MinecraftUniformModule extends UniformModuleImpl {
         }
 
         Component converted = formatComponent(content, receiver);
-        if (converted == content) return false;
+        if (converted == null || converted == content) return false;
 
         switch (chatMessage) {
             case ChatMessage_v1_19_3 signed -> {
-                signed.setPlainContent(componentSerializer.toPlain(content));
-                signed.setUnsignedChatContent(content);
+                signed.setPlainContent(componentSerializer.toPlain(converted));
+                signed.setUnsignedChatContent(converted);
                 return true;
             }
             case ChatMessage_v1_19_1 signed -> {
-                signed.setPlainContent(componentSerializer.toPlain(content));
-                signed.setUnsignedChatContent(content);
+                signed.setPlainContent(componentSerializer.toPlain(converted));
+                signed.setUnsignedChatContent(converted);
                 return true;
             }
             case ChatMessage_v1_19 signed -> {
-                signed.setUnsignedChatContent(content);
+                signed.setUnsignedChatContent(converted);
                 return true;
             }
             default -> {
                 try {
-                    chatMessage.setChatContent(content);
+                    chatMessage.setChatContent(converted);
                     return true;
                 } catch (UnsupportedOperationException ignored) {
                     return false;

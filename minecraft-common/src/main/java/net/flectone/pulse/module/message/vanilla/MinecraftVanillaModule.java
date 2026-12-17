@@ -331,7 +331,7 @@ public class MinecraftVanillaModule extends VanillaModuleImpl {
         }
 
         for (Component children : component.children()) {
-            if (children.hoverEvent() != null) return component.hoverEvent();
+            if (children.hoverEvent() != null) return children.hoverEvent();
         }
 
         return null;

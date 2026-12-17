@@ -1,5 +1,6 @@
 package net.flectone.pulse.platform.render;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.advancements.*;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.item.type.ItemType;
@@ -25,6 +26,8 @@ public class MinecraftToastRender implements ToastRender {
 
     @Override
     public void render(FPlayer fPlayer, Component title, Component description, Toast toast) {
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_1_12)) return;
+
         User user = packetProvider.getUser(fPlayer);
         if (user == null) return;
 

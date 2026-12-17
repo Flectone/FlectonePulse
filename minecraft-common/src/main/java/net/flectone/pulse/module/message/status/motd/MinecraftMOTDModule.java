@@ -55,10 +55,13 @@ public class MinecraftMOTDModule extends MotdModuleImpl {
         FPlayer fPlayer = fPlayerService.getFPlayer(user.getAddress().getAddress());
         if (moduleController.isDisabledFor(this, fPlayer)) return;
 
+        Component motd = next(fPlayer, user);
+        if (motd == null) return;
+
         event.markForReEncode(true);
 
         WrapperPlayServerServerData wrapperPlayServerServerData = new WrapperPlayServerServerData(event);
-        wrapperPlayServerServerData.setMOTD(next(fPlayer, user));
+        wrapperPlayServerServerData.setMOTD(motd);
     }
 
     @Nullable

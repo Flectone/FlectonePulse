@@ -41,7 +41,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Predicate;
 
 @Singleton
@@ -132,6 +131,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
     @Override
     public void onDisable() {
         sentEntries.clear();
+        proxyPlayers.clear();
     }
 
     @Override
@@ -211,7 +211,9 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
             rememberEntry(fReceiver, fSender, entry);
 
             boolean self = fSender.uuid().equals(fReceiver.uuid());
-            boolean profileChanged = sentEntry == null || sentEntry.profile() != entry.profile();
+            boolean profileChanged = sentEntry != null
+                    ? sentEntry.profile() != entry.profile()
+                    : user == null;
             if (profileChanged && !self) {
                 removeProfileList.add(fSender.uuid());
                 addPlayerInfoList.add(playerInfo);
@@ -337,14 +339,9 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
     }
 
     public void clearPlayer(UUID uuid) {
-        if (!moduleController.isEnable(this)) return;
-
         sentEntries.remove(uuid);
         sentEntries.values().forEach(entries -> entries.remove(uuid));
-
-        if (isProxyMode()) {
-            proxyPlayers.remove(uuid);
-        }
+        proxyPlayers.remove(uuid);
     }
 
     public boolean isProxyMode() {
@@ -377,7 +374,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
                 return null;
             }
 
-            proxyPlayers.computeIfAbsent(fReceiver.uuid(), _ -> new CopyOnWriteArraySet<>()).add(fSender.uuid());
+            proxyPlayers.computeIfAbsent(fReceiver.uuid(), _ -> ConcurrentHashMap.newKeySet()).add(fSender.uuid());
 
             if (!scoreboardModule.hasTeam(fSender, fReceiver)) {
                 scoreboardModule.createOrUpdate(fSender);
@@ -427,7 +424,7 @@ public class MinecraftPlayerlistnameModule extends PlayerlistnameModuleImpl {
                 .receiver(fReceiver)
                 .message(localization(fReceiver).format())
                 // 3 - offline client, 4 - official client
-                // disable for offline client
+                // disable for official client
                 .flag(MessageFlag.OBJECT_PLAYER_HEAD_PROCESSING, fReceiver.uuid().version() == 3)
                 .build()
         );

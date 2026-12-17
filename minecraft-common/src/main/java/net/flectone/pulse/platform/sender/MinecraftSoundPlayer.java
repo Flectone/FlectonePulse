@@ -1,5 +1,6 @@
 package net.flectone.pulse.platform.sender;
 
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.sound.SoundCategory;
 import com.github.retrooper.packetevents.protocol.sound.Sounds;
 import com.github.retrooper.packetevents.util.Vector3i;
@@ -15,6 +16,7 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.value.Pair;
 import net.flectone.pulse.model.value.Sound;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.service.FPlayerService;
 
 @Singleton
@@ -24,6 +26,7 @@ public class MinecraftSoundPlayer implements SoundPlayer {
     private final FPlayerService fPlayerService;
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final MinecraftPacketSender packetSender;
+    private final MinecraftPacketProvider packetProvider;
     private final PermissionChecker permissionChecker;
 
     @Override
@@ -33,6 +36,20 @@ public class MinecraftSoundPlayer implements SoundPlayer {
         Sound sound = soundPermission.getLeft();
         if (sound == null || !sound.enable()) return;
         if (!permissionChecker.check(sender, soundPermission.getRight())) return;
+
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_1_14)) {
+            PlatformPlayerAdapter.Coordinates coordinates = platformPlayerAdapter.getCoordinates(receiver.uuid());
+            if (coordinates == null) return;
+
+            packetSender.send(receiver, new WrapperPlayServerSoundEffect(
+                    Sounds.getByNameOrCreate(sound.name()),
+                    SoundCategory.valueOf(sound.category()),
+                    new Vector3i((int) Math.floor(coordinates.x() * 8), (int) Math.floor(coordinates.y() * 8), (int) Math.floor(coordinates.z() * 8)),
+                    sound.volume(),
+                    sound.pitch()
+            ));
+            return;
+        }
 
         packetSender.send(receiver, new WrapperPlayServerEntitySoundEffect(
                 Sounds.getByNameOrCreate(sound.name()),

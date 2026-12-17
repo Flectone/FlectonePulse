@@ -185,9 +185,9 @@ public class MinecraftTextureService {
         if (optionalTexture.isPresent()) {
             Texture texture = optionalTexture.get();
 
-            if (!texture.frames().isEmpty()
+            if (texture.frames() != null && !texture.frames().isEmpty()
                     // if image has been changed, then our json is out of date
-                    && (!textureFileImage.exists() || texture.lastModified() == textureFileImage.lastModified()) || !isMineSkinHooked()) {
+                    && (!textureFileImage.exists() || texture.lastModified() == textureFileImage.lastModified() || !isMineSkinHooked())) {
                 return texture.frames();
             }
         }
@@ -210,6 +210,9 @@ public class MinecraftTextureService {
 
         // read image
         BufferedImage original = ImageIO.read(textureFileImage);
+        if (original == null) {
+            throw new IllegalArgumentException(textureFileImage.getName() + " is not a supported image format");
+        }
 
         // get texture name
         String textureName = textureFileImage.getName();
@@ -275,7 +278,7 @@ public class MinecraftTextureService {
 
         // read json file to texture
         String json = Files.readString(texturePathJson, StandardCharsets.UTF_8);
-        return Optional.of(gson.fromJson(json, Texture.class));
+        return Optional.ofNullable(gson.fromJson(json, Texture.class));
     }
 
     private void saveJsonTexture(long lastModified, List<Frame> frames, String textureFileName) throws IOException {

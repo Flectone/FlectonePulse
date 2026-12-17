@@ -283,12 +283,21 @@ public class MinecraftObjectModule extends ObjectModuleImpl {
         if (receiverVersionTag != null) return receiverVersionTag;
         if (!argumentQueue.hasNext()) return MessagePipeline.ReplacementTag.emptyTag();
 
-        Key sprite = Key.key(argumentQueue.pop().value());
+        String firstValue = argumentQueue.pop().value();
+        if (!Key.parseable(firstValue)) return MessagePipeline.ReplacementTag.emptyTag();
+
+        Key sprite = Key.key(firstValue);
         Tag.Argument secondArgument = argumentQueue.peek();
 
-        SpriteObjectContents spriteObjectContents = secondArgument == null
-                ? ObjectContents.sprite(sprite)
-                : ObjectContents.sprite(sprite, Key.key(secondArgument.value())); // first atlas, second sprite
+        SpriteObjectContents spriteObjectContents;
+        if (secondArgument == null) {
+            spriteObjectContents = ObjectContents.sprite(sprite);
+        } else {
+            String secondValue = secondArgument.value();
+            if (!Key.parseable(secondValue)) return MessagePipeline.ReplacementTag.emptyTag();
+
+            spriteObjectContents = ObjectContents.sprite(sprite, Key.key(secondValue)); // first atlas, second sprite
+        }
 
         Component spriteComponent = Component.object().contents(spriteObjectContents).build();
 

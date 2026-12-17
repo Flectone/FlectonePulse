@@ -252,6 +252,8 @@ public class MinecraftDialogPollBuilder {
         return builder
                 .addButton(2, button)
                 .addClickHandler(createId, (_, nbt) -> {
+                    dialogController.close(fPlayer.uuid());
+
                     if (nbt instanceof NBTCompound nbtCompound) {
                         NBTPoll nbtPoll = readPoll(fPlayer, nbtCompound);
 
@@ -263,8 +265,10 @@ public class MinecraftDialogPollBuilder {
     private NBTPoll readPoll(FPlayer fPlayer, NBTCompound nbtCompound) {
         String inputName = nbtCompound.getStringTagValueOrDefault(INPUT_KEY, pollModule.localization(fPlayer).modern().inputInitial());
         boolean multiple = nbtCompound.getBooleanOr(MULTIPLE_KEY, false);
-        float endTime = (float) nbtCompound.getNumberTagValueOrDefault(END_TIME_KEY, 5.0f);
-        float repeatTime = (float) nbtCompound.getNumberTagValueOrDefault(REPEAT_TIME_KEY, 1.0f);
+        float rawEndTime = (float) nbtCompound.getNumberTagValueOrDefault(END_TIME_KEY, 5.0f);
+        float endTime = Float.isFinite(rawEndTime) ? Math.clamp(rawEndTime, 1.0f, 600.0f) : 5.0f;
+        float rawRepeatTime = (float) nbtCompound.getNumberTagValueOrDefault(REPEAT_TIME_KEY, 1.0f);
+        float repeatTime = Float.isFinite(rawRepeatTime) ? Math.clamp(rawRepeatTime, 1.0f, 600.0f) : 1.0f;
 
         List<String> answers = new ArrayList<>();
         for (int i = 0; i < 10; i++) {

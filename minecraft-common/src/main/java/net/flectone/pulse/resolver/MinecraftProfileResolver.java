@@ -50,18 +50,17 @@ public class MinecraftProfileResolver extends ProfileResolverImpl {
     }
 
     private Optional<PlayerProfile> fetchProfile(String url) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .header("User-Agent", WebUtil.USER_AGENT)
-                .uri(URI.create(url))
-                .timeout(WebUtil.REQUEST_TIMEOUT)
-                .build();
-
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .header("User-Agent", WebUtil.USER_AGENT)
+                    .uri(URI.create(url))
+                    .timeout(WebUtil.REQUEST_TIMEOUT)
+                    .build();
+
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200) {
-                return Optional.of(gson.fromJson(response.body(), PlayerProfile.class));
+                return Optional.ofNullable(gson.fromJson(response.body(), PlayerProfile.class));
             }
-
         } catch (Exception e) {
             fLogger.warning(e);
         }
@@ -74,10 +73,16 @@ public class MinecraftProfileResolver extends ProfileResolverImpl {
             String name
     ) {
 
-        public UUID getUUID() {
-            long mostSigBits = Long.parseUnsignedLong(id.substring(0, 16), 16);
-            long leastSigBits = Long.parseUnsignedLong(id.substring(16), 16);
-            return new UUID(mostSigBits, leastSigBits);
+        public @Nullable UUID getUUID() {
+            if (id == null || id.length() != 32) return null;
+
+            try {
+                long mostSigBits = Long.parseUnsignedLong(id.substring(0, 16), 16);
+                long leastSigBits = Long.parseUnsignedLong(id.substring(16), 16);
+                return new UUID(mostSigBits, leastSigBits);
+            } catch (NumberFormatException _) {
+                return null;
+            }
         }
 
     }

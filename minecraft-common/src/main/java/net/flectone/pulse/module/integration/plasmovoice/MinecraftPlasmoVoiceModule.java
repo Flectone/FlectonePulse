@@ -19,10 +19,16 @@ public class MinecraftPlasmoVoiceModule implements ModuleSimple {
     private final MinecraftPlasmoVoiceIntegration plasmoVoiceIntegration;
     private final FLogger fLogger;
 
+    private boolean loaded;
+
     @Override
     public void onEnable() {
         try {
-            PlasmoVoiceServer.getAddonsLoader().load(plasmoVoiceIntegration);
+            if (!loaded) {
+                PlasmoVoiceServer.getAddonsLoader().load(plasmoVoiceIntegration);
+                loaded = true;
+            }
+
             plasmoVoiceIntegration.hook();
         } catch (Exception e) {
             plasmoVoiceIntegration.logHookFailed(e);
