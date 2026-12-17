@@ -15,17 +15,25 @@ import org.jspecify.annotations.NonNull;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 public class BrigadierRegistrationHandler<S> extends PlatformRegistrationHandler<S> {
 
     private final Set<Command<FPlayer>> registeredCommands = ConcurrentHashMap.newKeySet();
     private final Consumer<Consumer<CommandDispatcher<S>>> commandRegistrar;
+    private final UnaryOperator<CommandNode<S>> nodeConverter;
 
     @Getter
     private CloudBrigadierManager<FPlayer, S> brigadierManager;
 
     public BrigadierRegistrationHandler(Consumer<Consumer<CommandDispatcher<S>>> commandRegistrar) {
+        this(commandRegistrar, UnaryOperator.identity());
+    }
+
+    public BrigadierRegistrationHandler(Consumer<Consumer<CommandDispatcher<S>>> commandRegistrar,
+                                        UnaryOperator<CommandNode<S>> nodeConverter) {
         this.commandRegistrar = commandRegistrar;
+        this.nodeConverter = nodeConverter;
     }
 
     @Override
@@ -46,8 +54,10 @@ public class BrigadierRegistrationHandler<S> extends PlatformRegistrationHandler
         RootCommandNode<S> root = dispatcher.getRoot();
         for (Command<FPlayer> command : registeredCommands) {
             CommandComponent<FPlayer> component = command.rootComponent();
-            CommandNode<S> node = brigadierManager.literalBrigadierNodeFactory()
-                    .createNode(component.name(), command, new CloudBrigadierCommand<>(manager, brigadierManager));
+            CommandNode<S> node = nodeConverter.apply(
+                    brigadierManager.literalBrigadierNodeFactory()
+                            .createNode(component.name(), command, new CloudBrigadierCommand<>(manager, brigadierManager))
+            );
 
             root.addChild(node);
 

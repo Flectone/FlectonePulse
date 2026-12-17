@@ -31,7 +31,8 @@ public class FabricCommandRegistry extends CommandRegistryImpl<CommandSourceStac
 
     @Override
     protected PlatformRegistrationHandler<CommandSourceStack> createRegistrationHandler() {
-        this.registrationHandler = new BrigadierRegistrationHandler<>(fabricVersionAdapter::registerCommands);
+        this.registrationHandler = new BrigadierRegistrationHandler<>(fabricVersionAdapter::registerCommands, fabricVersionAdapter::convertCommandNode);
+
         return registrationHandler;
     }
 

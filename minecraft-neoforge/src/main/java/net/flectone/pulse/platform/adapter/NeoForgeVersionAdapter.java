@@ -2,6 +2,8 @@ package net.flectone.pulse.platform.adapter;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.brigadier.tree.CommandNode;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
@@ -29,5 +31,9 @@ public interface NeoForgeVersionAdapter {
     PropertyMap getProperties(GameProfile profile);
 
     @Nullable Component getCustomName(ItemStack itemStack);
+
+    default CommandNode<CommandSourceStack> convertCommandNode(CommandNode<CommandSourceStack> node) {
+        return node;
+    }
 
 }

@@ -6,6 +6,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.serialization.DynamicOps;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
@@ -13,6 +14,7 @@ import lombok.SneakyThrows;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.flectone.pulse.platform.registry.FabricBrigadierNodeConverter;
 import net.flectone.pulse.resolver.ReflectionResolver;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -205,6 +207,11 @@ public class FabricVersionAdapterV_26_4 implements FabricVersionAdapter {
     @Override
     public void registerCommands(Consumer<CommandDispatcher<CommandSourceStack>> consumer) {
         CommandRegistrationCallback.EVENT.register((dispatcher, _, _) -> consumer.accept(dispatcher));
+    }
+
+    @Override
+    public CommandNode<CommandSourceStack> convertCommandNode(CommandNode<CommandSourceStack> node) {
+        return FabricBrigadierNodeConverter.convert(node);
     }
 
     @Override

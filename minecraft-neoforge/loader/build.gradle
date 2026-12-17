@@ -36,6 +36,11 @@ shadowJar {
 
     from { project(":minecraft-neoforge").tasks.named("jarInJarContent").get().archiveFile }
     dependsOn(":minecraft-neoforge:jarInJarContent")
+
+    from(project(":minecraft-neoforge:26.4").sourceSets.main.output) {
+        include "net/flectone/pulse/mixin/**"
+        include "net/flectone/pulse/platform/registry/CommandRequirement*.class"
+    }
 }
 
 processResources {

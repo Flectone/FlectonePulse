@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import net.minecraft.commands.CommandSourceStack;
@@ -83,5 +84,9 @@ public interface FabricVersionAdapter {
     void unregisterProxyChannel();
 
     void sendProxyMessage(ServerPlayer player, byte[] data);
+
+    default CommandNode<CommandSourceStack> convertCommandNode(CommandNode<CommandSourceStack> node) {
+        return node;
+    }
 
 }

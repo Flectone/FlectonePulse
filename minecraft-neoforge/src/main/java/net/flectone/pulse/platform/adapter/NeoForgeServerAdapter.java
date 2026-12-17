@@ -10,7 +10,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.PooledByteBufAllocator;
 import lombok.RequiredArgsConstructor;
@@ -75,11 +74,7 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = neoForgeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        try {
-            minecraftServer.getCommands().getDispatcher().execute(command, minecraftServer.createCommandSourceStack());
-        } catch (CommandSyntaxException e) {
-            fLogger.warning(e);
-        }
+        minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command);
     }
 
     @Override
@@ -90,13 +85,7 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
         ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
         if (player == null) return;
 
-        minecraftServer.execute(() -> {
-            try {
-                minecraftServer.getCommands().getDispatcher().execute(command, player.createCommandSourceStack());
-            } catch (CommandSyntaxException e) {
-                fLogger.warning(e);
-            }
-        });
+        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(player.createCommandSourceStack(), command));
     }
 
     @Override

@@ -2,7 +2,9 @@
   "required": true,
   "package": "net.flectone.pulse.mixin",
   "compatibilityLevel": "JAVA_21",
+  "plugin": "net.flectone.pulse.mixin.NeoForgeMixinPlugin",
   "mixins": [
+    "CommandBoxMixin",
     "ConnectionMixin",
     "PlayerListMixin"
   ],
