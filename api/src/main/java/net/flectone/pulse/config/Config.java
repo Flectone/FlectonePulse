@@ -95,8 +95,7 @@ public record Config(
             Boolean allowCoreThreadTimeout,
             WorkQueue workQueue,
             DurationUnit keepAlive,
-            DurationUnit shutdownTimeout,
-            DurationUnit stallTimeout
+            DurationUnit shutdownTimeout
     ) {
 
         @With

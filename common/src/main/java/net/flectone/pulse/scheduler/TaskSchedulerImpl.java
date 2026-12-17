@@ -3,7 +3,6 @@ package net.flectone.pulse.scheduler;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.Getter;
-import lombok.With;
 import net.flectone.pulse.FlectonePulseAPI;
 import net.flectone.pulse.config.Config;
 import net.flectone.pulse.constant.ModuleName;
@@ -15,10 +14,22 @@ import net.flectone.pulse.util.LazyInstance;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.NavigableMap;
-import java.util.concurrent.*;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
@@ -26,11 +37,14 @@ import java.util.function.Consumer;
 public class TaskSchedulerImpl implements TaskScheduler {
 
     private static final String THREAD_PREFIX = "FlectonePulse Thread #";
-    private static final long STALL_CHECK_PERIOD_TICKS = 100L;
 
     private final AtomicLong currentTick = new AtomicLong(0L);
-    private final AtomicLong threadCounter = new AtomicLong(0L);
-    private final ConcurrentNavigableMap<Long, List<ScheduledTask>> scheduledTasks = new ConcurrentSkipListMap<>();
+    private final AtomicLong taskSequence = new AtomicLong(0L);
+    private final AtomicLong epoch = new AtomicLong(0L);
+    private final PriorityBlockingQueue<PulseTaskImpl> taskQueue = new PriorityBlockingQueue<>(16, Comparator
+            .comparingLong(PulseTaskImpl::getNextTick)
+            .thenComparingLong(PulseTaskImpl::getSequence)
+    );
     private final Map<ModuleName, CompletableFuture<Void>> moduleChains = new ConcurrentHashMap<>();
 
     private final FLogger fLogger;
@@ -40,9 +54,6 @@ public class TaskSchedulerImpl implements TaskScheduler {
     @Getter
     private ExecutorService executorService;
     private Config.Executor config;
-
-    private long completedTasks = -1L;
-    private long stalledSince = 0L;
 
     private volatile boolean disabled = false;
 
@@ -58,7 +69,7 @@ public class TaskSchedulerImpl implements TaskScheduler {
     @Override
     public void reload() {
         processTasks(currentTick.get());
-        scheduledTasks.clear();
+        cancelPendingTasks();
     }
 
     @Override
@@ -73,7 +84,7 @@ public class TaskSchedulerImpl implements TaskScheduler {
 
         ExecutorService currentExecutorService = executorService;
         if (currentExecutorService == null) {
-            scheduledTasks.clear();
+            cancelPendingTasks();
             return;
         }
 
@@ -82,7 +93,9 @@ public class TaskSchedulerImpl implements TaskScheduler {
         currentExecutorService.shutdown();
 
         try {
-            if (!currentExecutorService.awaitTermination(config.shutdownTimeout().duration(), config.shutdownTimeout().timeUnit())) {
+            long timeout = config != null ? config.shutdownTimeout().duration() : 5L;
+            TimeUnit timeUnit = config != null ? config.shutdownTimeout().timeUnit() : TimeUnit.SECONDS;
+            if (!currentExecutorService.awaitTermination(timeout, timeUnit)) {
                 currentExecutorService.shutdownNow();
             }
         } catch (InterruptedException e) {
@@ -90,7 +103,7 @@ public class TaskSchedulerImpl implements TaskScheduler {
             currentExecutorService.shutdownNow();
             Thread.currentThread().interrupt();
         } finally {
-            scheduledTasks.clear();
+            cancelPendingTasks();
         }
     }
 
@@ -100,102 +113,96 @@ public class TaskSchedulerImpl implements TaskScheduler {
     }
 
     @Override
-    public CompletableFuture<Void> runAsync(SchedulerRunnable runnable) {
-        if (isDisabled()) return runImmediately(runnable);
-        if (isAsyncThread()) return runImmediately(runnable);
+    public CompletablePulseTask runAsync(SchedulerRunnable runnable) {
+        if (isDisabled() || isAsyncThread()) return runImmediately(runnable);
 
-        CompletableFuture<Void> completableFuture = new CompletableFuture<>();
-
-        executorService.execute(wrapExceptionRunnable(runnable, completableFuture));
-
-        return completableFuture;
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        submitToExecutor(wrapExceptionRunnable(runnable, future), true);
+        return new CompletablePulseTaskImpl(future);
     }
 
     @Override
-    public CompletableFuture<Void> runAsync(ModuleName moduleName, SchedulerRunnable runnable) {
+    public CompletablePulseTask runAsync(ModuleName moduleName, SchedulerRunnable runnable) {
         if (isDisabled()) return runImmediately(runnable);
 
-        ExecutorService currentExecutorService = executorService;
-        return moduleChains.compute(moduleName, (_, chain) -> {
-            CompletableFuture<Void> completableFuture = new CompletableFuture<>();
-            Runnable task = wrapExceptionRunnable(runnable, completableFuture);
+        CompletableFuture<Void> future = moduleChains.compute(moduleName, (_, chain) -> {
+            CompletableFuture<Void> next = new CompletableFuture<>();
+            Runnable task = wrapExceptionRunnable(runnable, next);
 
             if (chain == null || chain.isDone()) {
-                currentExecutorService.execute(task);
+                submitToExecutor(task, true);
             } else {
-                chain.handle((_, _) -> null).thenRunAsync(task, currentExecutorService);
+                chain.whenComplete((_, _) -> submitToExecutor(task, true));
             }
 
-            return completableFuture;
+            return next;
         });
+
+        return new CompletablePulseTaskImpl(future);
     }
 
     @Override
-    public CompletableFuture<Void> runAsyncLater(SchedulerRunnable runnable) {
+    public CompletablePulseTask runAsyncLater(SchedulerRunnable runnable) {
         return runAsyncLater(runnable, 20L);
     }
 
     @Override
-    public CompletableFuture<Void> runAsyncLater(SchedulerRunnable runnable, long delay) {
+    public CompletablePulseTask runAsyncLater(SchedulerRunnable runnable, long delay) {
         if (isDisabled()) return runImmediately(runnable);
 
-        long firstTick = currentTick.get() + delay;
-        return registerTask(runnable, firstTick, -1L, true).future();
+        return scheduleCompletableTask(runnable, delay, true);
     }
 
     @Override
-    public CompletableFuture<Void> runAsyncTimer(SchedulerRunnable runnable, long period) {
+    public RepeatingPulseTask runAsyncTimer(SchedulerRunnable runnable, long period) {
         return runAsyncTimer(runnable, 5L, period);
     }
 
     @Override
-    public CompletableFuture<Void> runAsyncTimer(SchedulerRunnable runnable, long delay, long period) {
-        if (isDisabled()) return runImmediately(runnable);
+    public RepeatingPulseTask runAsyncTimer(SchedulerRunnable runnable, long delay, long period) {
+        if (isDisabled()) return PulseTaskImpl.CANCELLED;
 
-        long firstTick = currentTick.get() + delay;
-        return registerTask(runnable, firstTick, period, true).future();
+        return scheduleRepeatingTask(runnable, delay, period, true);
     }
 
     @Override
-    public CompletableFuture<Void> runSync(SchedulerRunnable runnable) {
+    public CompletablePulseTask runSync(SchedulerRunnable runnable) {
         if (isDisabled()) return runImmediately(runnable);
 
-        return registerTask(runnable, currentTick.get(), -1L, false).future();
+        return scheduleCompletableTask(runnable, 0L, false);
     }
 
     @Override
-    public CompletableFuture<Void> runSyncLater(SchedulerRunnable runnable, long delay) {
+    public CompletablePulseTask runSyncLater(SchedulerRunnable runnable, long delay) {
         if (isDisabled()) return runImmediately(runnable);
 
-        long firstTick = currentTick.get() + delay;
-        return registerTask(runnable, firstTick, -1L, false).future();
+        return scheduleCompletableTask(runnable, delay, false);
     }
 
     @Override
-    public CompletableFuture<Void> runSyncTimer(SchedulerRunnable runnable, long period) {
+    public RepeatingPulseTask runSyncTimer(SchedulerRunnable runnable, long period) {
         return runSyncTimer(runnable, 5L, period);
     }
 
     @Override
-    public CompletableFuture<Void> runSyncTimer(SchedulerRunnable runnable, long delay, long period) {
-        if (isDisabled()) return runImmediately(runnable);
+    public RepeatingPulseTask runSyncTimer(SchedulerRunnable runnable, long delay, long period) {
+        if (isDisabled()) return PulseTaskImpl.CANCELLED;
 
-        long firstTick = currentTick.get() + delay;
-        return registerTask(runnable, firstTick, period, false).future();
+        return scheduleRepeatingTask(runnable, delay, period, false);
     }
 
     @Override
-    public CompletableFuture<Void> runRegion(FPlayer fPlayer, SchedulerRunnable runnable) {
+    public CompletablePulseTask runRegion(FPlayer fPlayer, SchedulerRunnable runnable) {
         return runAsync(runnable);
     }
 
     @Override
-    public CompletableFuture<Void> runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long period) {
+    public RepeatingPulseTask runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long period) {
         return runPlayerAsyncTimer(fPlayerConsumer, 5L, period);
     }
 
     @Override
-    public CompletableFuture<Void> runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long delay, long period) {
+    public RepeatingPulseTask runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long delay, long period) {
         return runAsyncTimer(() -> fPlayerService.get().getPlatformFPlayers().forEach(fPlayerConsumer), delay, period);
     }
 
@@ -219,12 +226,10 @@ public class TaskSchedulerImpl implements TaskScheduler {
     }
 
     @Override
-    public CompletableFuture<Void> runImmediately(SchedulerRunnable runnable) {
-        CompletableFuture<Void> completableFuture = new CompletableFuture<>();
-
-        wrapExceptionRunnable(runnable, completableFuture).run();
-
-        return completableFuture;
+    public CompletablePulseTask runImmediately(SchedulerRunnable runnable) {
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        runSafely(runnable, future);
+        return new CompletablePulseTaskImpl(future);
     }
 
     @Override
@@ -234,156 +239,162 @@ public class TaskSchedulerImpl implements TaskScheduler {
 
     @Override
     public void onTick() {
-        long tick = currentTick.getAndIncrement();
-
-        processTasks(tick);
-
-        if (tick % STALL_CHECK_PERIOD_TICKS == 0) {
-            checkQueue();
-        }
-    }
-
-    private void checkQueue() {
-        ThreadPoolExecutor threadPoolExecutor = (ThreadPoolExecutor) executorService;
-
-        long completed = threadPoolExecutor.getCompletedTaskCount();
-        boolean stalled = !threadPoolExecutor.getQueue().isEmpty() && completed == completedTasks;
-
-        completedTasks = completed;
-
-        if (!stalled) {
-            stalledSince = 0L;
-            return;
-        }
-
-        long now = System.currentTimeMillis();
-        if (stalledSince == 0L) {
-            stalledSince = now;
-            return;
-        }
-
-        long timeout = config.stallTimeout().timeUnit().toMillis(config.stallTimeout().duration());
-        if (now - stalledSince < timeout) return;
-
-        stalledSince = 0L;
-        resetPool(timeout);
-    }
-
-    private void resetPool(long timeout) {
-        fLogger.warning("No task has finished in %s seconds. Cancelling existing threads and starting a new ones", timeout / 1000L);
-
-        completedTasks = -1L;
-
-        Thread.getAllStackTraces().keySet().stream()
-                .filter(thread -> thread.getName().startsWith(THREAD_PREFIX))
-                .forEach(Thread::interrupt);
-    }
-
-    private boolean isAsyncThread() {
-        return Thread.currentThread().getName().startsWith(THREAD_PREFIX);
-    }
-
-    private void processTasks(long tick) {
-        NavigableMap<Long, List<ScheduledTask>> due = scheduledTasks.headMap(tick, true);
-
-        while (!due.isEmpty()) {
-            Map.Entry<Long, List<ScheduledTask>> entry = due.pollFirstEntry();
-            if (entry == null) break;
-
-            List<ScheduledTask> syncTasks = new ArrayList<>();
-
-            for (ScheduledTask scheduledTask : entry.getValue()) {
-                if (scheduledTask.async()) {
-                    execute(scheduledTask, tick);
-                } else {
-                    syncTasks.add(scheduledTask);
-                }
-            }
-
-            syncTasks.forEach(scheduledTask -> execute(scheduledTask, tick));
-        }
-    }
-
-    private void execute(ScheduledTask scheduledTask, long currentProcessedTick) {
-        if (scheduledTask.future().isCancelled()) return;
-
-        Runnable runnable = wrapExceptionRunnable(scheduledTask);
-        if (scheduledTask.async()) {
-            executorService.execute(runnable);
-        } else {
-            runnable.run();
-        }
-
-        if (scheduledTask.isRepeating() && !scheduledTask.future().isCancelled()) {
-            rescheduleTask(scheduledTask, currentProcessedTick);
-        }
-    }
-
-    private Runnable wrapExceptionRunnable(ScheduledTask scheduledTask) {
-        CompletableFuture<Void> future = scheduledTask.future();
-
-        return () -> {
-            if (future.isCancelled()) return;
-
-            try {
-                scheduledTask.runnable().run();
-
-                // repeating task future is never completed, otherwise cancel() stops working
-                if (!scheduledTask.isRepeating()) {
-                    future.complete(null);
-                }
-            } catch (Exception e) {
-                fLogger.warning("Task execution failed:", e);
-
-                if (!scheduledTask.isRepeating()) {
-                    future.completeExceptionally(e);
-                }
-            }
-        };
+        processTasks(currentTick.getAndIncrement());
     }
 
     protected Runnable wrapExceptionRunnable(SchedulerRunnable runnable, CompletableFuture<Void> future) {
         return () -> {
             if (future.isCancelled()) return;
 
-            try {
-                runnable.run();
-                future.complete(null);
-            } catch (Exception e) {
-                fLogger.warning("Task execution failed:", e);
-                future.completeExceptionally(e);
-            }
+            runSafely(runnable, future);
         };
     }
 
-    private void rescheduleTask(ScheduledTask task, long currentProcessedTick) {
-        long nextTick = task.nextTick() + task.period();
-        if (nextTick <= currentProcessedTick) {
-            nextTick = currentProcessedTick + task.period();
+    private void runSafely(SchedulerRunnable runnable) {
+        try {
+            runnable.run();
+        } catch (Exception e) {
+            fLogger.warning("Task execution failed:", e);
         }
-
-        registerTask(task.withNextTick(nextTick));
     }
 
-    private ScheduledTask registerTask(SchedulerRunnable runnable, long nextTick, long period, boolean async) {
-        return registerTask(new ScheduledTask(runnable, nextTick, period, async, new CompletableFuture<>()));
+    private void runSafely(SchedulerRunnable runnable, CompletableFuture<Void> future) {
+        try {
+            runnable.run();
+            future.complete(null);
+        } catch (Exception e) {
+            fLogger.warning("Task execution failed:", e);
+            future.completeExceptionally(e);
+        } finally {
+            if (!future.isDone()) {
+                future.cancel(false);
+            }
+        }
     }
 
-    private ScheduledTask registerTask(ScheduledTask task) {
-        scheduledTasks.compute(task.nextTick(), (_, tasks) -> {
-            List<ScheduledTask> list = (tasks != null) ? tasks : new CopyOnWriteArrayList<>();
-            list.add(task);
-            return list;
-        });
+    private CompletablePulseTask scheduleCompletableTask(SchedulerRunnable runnable, long delay, boolean async) {
+        CompletableFuture<Void> future = new CompletableFuture<>();
+        PulseTaskImpl task = PulseTaskImpl.builder()
+                .action(wrapExceptionRunnable(runnable, future))
+                .nextTick(currentTick.get() + Math.max(0L, delay))
+                .async(async)
+                .sequence(taskSequence.getAndIncrement())
+                .taskEpoch(epoch.get())
+                .currentEpoch(epoch)
+                .onCancel(() -> future.cancel(false))
+                .build();
+
+        taskQueue.offer(task);
+
+        return new CompletablePulseTaskImpl(future, task::cancel);
+    }
+
+    private RepeatingPulseTask scheduleRepeatingTask(SchedulerRunnable runnable, long delay, long period, boolean async) {
+        PulseTaskImpl task = PulseTaskImpl.builder()
+                .action(() -> runSafely(runnable))
+                .nextTick(currentTick.get() + Math.max(0L, delay))
+                .period(Math.max(1L, period))
+                .async(async)
+                .sequence(taskSequence.getAndIncrement())
+                .taskEpoch(epoch.get())
+                .currentEpoch(epoch)
+                .build();
+
+        taskQueue.offer(task);
 
         return task;
+    }
+
+    private void cancelPendingTasks() {
+        epoch.incrementAndGet();
+
+        PulseTaskImpl task;
+        while ((task = taskQueue.poll()) != null) {
+            task.cancel();
+        }
+    }
+
+    private void processTasks(long tick) {
+        List<PulseTaskImpl> syncTasks = null;
+
+        PulseTaskImpl head;
+        while ((head = taskQueue.peek()) != null && head.getNextTick() <= tick) {
+            PulseTaskImpl task = taskQueue.poll();
+            if (task == null) continue;
+            if (task.isCancelled()) {
+                task.cancel();
+                continue;
+            }
+
+            if (task.isAsync()) {
+                submitToExecutor(() -> executeAsyncTask(task), false);
+            } else {
+                if (syncTasks == null) {
+                    syncTasks = new ArrayList<>();
+                }
+
+                syncTasks.add(task);
+            }
+        }
+
+        if (syncTasks != null) {
+            syncTasks.forEach(this::executeSyncTask);
+        }
+    }
+
+    private void executeSyncTask(PulseTaskImpl task) {
+        if (task.isCancelled()) {
+            task.cancel();
+            return;
+        }
+
+        executeTask(task);
+    }
+
+    private void executeAsyncTask(PulseTaskImpl task) {
+        if (task.isRepeating() && task.isCancelled()) return;
+
+        executeTask(task);
+    }
+
+    private void executeTask(PulseTaskImpl task) {
+        try {
+            task.getAction().run();
+        } finally {
+            if (task.isRepeating() && !task.isCancelled() && !isDisabled()) {
+                task.advanceTick(currentTick.get());
+                taskQueue.offer(task);
+            }
+        }
+    }
+
+    private void submitToExecutor(Runnable runnable, boolean fallbackToCurrentThread) {
+        ExecutorService currentExecutorService = executorService;
+        if (currentExecutorService == null || currentExecutorService.isShutdown()) {
+            if (fallbackToCurrentThread) {
+                runnable.run();
+            }
+            return;
+        }
+
+        try {
+            currentExecutorService.execute(runnable);
+        } catch (RejectedExecutionException _) {
+            if (fallbackToCurrentThread) {
+                runnable.run();
+            }
+        }
+    }
+
+    private boolean isAsyncThread() {
+        return Thread.currentThread().getName().startsWith(THREAD_PREFIX);
     }
 
     private ExecutorService createExecutorService() {
         config = fileFacade.get().config().executor();
 
         ThreadFactory factory = Thread.ofPlatform()
-                .name(THREAD_PREFIX, threadCounter.getAndIncrement())
+                .name(THREAD_PREFIX, 0L)
                 .factory();
 
         ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
@@ -406,18 +417,4 @@ public class TaskSchedulerImpl implements TaskScheduler {
         return threadPoolExecutor;
     }
 
-    @With
-    private record ScheduledTask(
-            SchedulerRunnable runnable,
-            long nextTick,
-            long period,
-            boolean async,
-            CompletableFuture<Void> future
-    ) {
-
-        boolean isRepeating() {
-            return period > 0;
-        }
-
-    }
 }

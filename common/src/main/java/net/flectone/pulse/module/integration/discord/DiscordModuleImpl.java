@@ -59,6 +59,7 @@ public class DiscordModuleImpl implements DiscordModule {
         long taskId = integration.requestHook();
 
         hookFuture = taskScheduler.runAsync(name(), () -> integration.hook(taskId))
+                .future()
                 .copy()
                 .completeOnTimeout(null, FIntegration.HOOK_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
 

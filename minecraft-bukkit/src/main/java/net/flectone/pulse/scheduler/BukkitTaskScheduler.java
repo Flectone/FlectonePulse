@@ -1,5 +1,6 @@
 package net.flectone.pulse.scheduler;
 
+import com.github.Anon8281.universalScheduler.scheduling.tasks.MyScheduledTask;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import net.flectone.pulse.file.FileFacade;
@@ -41,7 +42,7 @@ public class BukkitTaskScheduler extends TaskSchedulerImpl {
     }
 
     @Override
-    public CompletableFuture<Void> runRegion(FPlayer fPlayer, SchedulerRunnable runnable) {
+    public CompletablePulseTask runRegion(FPlayer fPlayer, SchedulerRunnable runnable) {
         if (isDisabled()) return runImmediately(runnable);
 
         if (!reflectionResolver.isFolia()) {
@@ -59,9 +60,12 @@ public class BukkitTaskScheduler extends TaskSchedulerImpl {
 
         CompletableFuture<Void> completableFuture = new CompletableFuture<>();
 
-        taskScheduler.runTask(bukkitEntity, () -> wrapExceptionRunnable(runnable, completableFuture).run());
+        MyScheduledTask myScheduledTask = taskScheduler.runTask(bukkitEntity, () -> wrapExceptionRunnable(runnable, completableFuture).run());
+        if (myScheduledTask == null) {
+            return runAsync(runnable);
+        }
 
-        return completableFuture;
+        return new CompletablePulseTaskImpl(completableFuture, myScheduledTask::cancel);
     }
 
     private FPlayer convertUnknownFPlayer(FPlayer fPlayer) {

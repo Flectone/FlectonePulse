@@ -88,9 +88,9 @@ public interface TaskScheduler {
      * Schedules a task to run asynchronously on the thread pool.
      *
      * @param runnable the task to execute
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runAsync(SchedulerRunnable runnable);
+    CompletablePulseTask runAsync(SchedulerRunnable runnable);
 
     /**
      * Schedules a task to run asynchronously and associates it with a specific module.
@@ -98,35 +98,35 @@ public interface TaskScheduler {
      *
      * @param moduleName the module to associate with this task
      * @param runnable the task to execute
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runAsync(ModuleName moduleName, SchedulerRunnable runnable);
+    CompletablePulseTask runAsync(ModuleName moduleName, SchedulerRunnable runnable);
 
     /**
      * Schedules a task to run asynchronously after a default delay of 20 ticks.
      *
      * @param runnable the task to execute
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runAsyncLater(SchedulerRunnable runnable);
+    CompletablePulseTask runAsyncLater(SchedulerRunnable runnable);
 
     /**
      * Schedules a task to run asynchronously after the specified delay.
      *
      * @param runnable the task to execute
      * @param delay the number of ticks to wait before executing the task
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runAsyncLater(SchedulerRunnable runnable, long delay);
+    CompletablePulseTask runAsyncLater(SchedulerRunnable runnable, long delay);
 
     /**
      * Schedules a task to run asynchronously on a repeating interval with a default initial delay of 5 ticks.
      *
      * @param runnable the task to execute repeatedly
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runAsyncTimer(SchedulerRunnable runnable, long period);
+    RepeatingPulseTask runAsyncTimer(SchedulerRunnable runnable, long period);
 
     /**
      * Schedules a task to run asynchronously on a repeating interval with custom delay and period.
@@ -134,35 +134,35 @@ public interface TaskScheduler {
      * @param runnable the task to execute repeatedly
      * @param delay the number of ticks to wait before the first execution
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runAsyncTimer(SchedulerRunnable runnable, long delay, long period);
+    RepeatingPulseTask runAsyncTimer(SchedulerRunnable runnable, long delay, long period);
 
     /**
      * Schedules a task to run synchronously on the current thread.
      *
      * @param runnable the task to execute
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runSync(SchedulerRunnable runnable);
+    CompletablePulseTask runSync(SchedulerRunnable runnable);
 
     /**
      * Schedules a task to run synchronously on the current thread after a specified delay.
      *
      * @param runnable the task to execute
      * @param delay the number of ticks to wait before executing the task
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runSyncLater(SchedulerRunnable runnable, long delay);
+    CompletablePulseTask runSyncLater(SchedulerRunnable runnable, long delay);
 
     /**
      * Schedules a task to run synchronously on a repeating interval with a default initial delay of 5 ticks.
      *
      * @param runnable the task to execute repeatedly
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runSyncTimer(SchedulerRunnable runnable, long period);
+    RepeatingPulseTask runSyncTimer(SchedulerRunnable runnable, long period);
 
     /**
      * Schedules a task to run synchronously on a repeating interval with custom delay and period.
@@ -170,18 +170,18 @@ public interface TaskScheduler {
      * @param runnable the task to execute repeatedly
      * @param delay the number of ticks to wait before the first execution
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runSyncTimer(SchedulerRunnable runnable, long delay, long period);
+    RepeatingPulseTask runSyncTimer(SchedulerRunnable runnable, long delay, long period);
 
     /**
      * Schedules a region-related task to run asynchronously.
      *
      * @param fPlayer the player associated with the region (currently unused)
      * @param runnable the task to execute
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the scheduled task
      */
-    CompletableFuture<Void> runRegion(FPlayer fPlayer, SchedulerRunnable runnable);
+    CompletablePulseTask runRegion(FPlayer fPlayer, SchedulerRunnable runnable);
 
     /**
      * Schedules a task to run asynchronously on a repeating interval for all players,
@@ -189,9 +189,9 @@ public interface TaskScheduler {
      *
      * @param fPlayerConsumer the consumer to apply to each platform player
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long period);
+    RepeatingPulseTask runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long period);
 
     /**
      * Schedules a task to run asynchronously on a repeating interval for all players
@@ -200,17 +200,17 @@ public interface TaskScheduler {
      * @param fPlayerConsumer the consumer to apply to each platform player
      * @param delay the number of ticks to wait before the first execution
      * @param period the number of ticks between consecutive executions
-     * @return a CompletableFuture used to stop the task, it never completes on its own
+     * @return a handle used to cancel the repeating task
      */
-    CompletableFuture<Void> runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long delay, long period);
+    RepeatingPulseTask runPlayerAsyncTimer(Consumer<FPlayer> fPlayerConsumer, long delay, long period);
 
     /**
      * Executes a task immediately on the current thread without scheduling.
      *
      * @param runnable the task to execute immediately
-     * @return a CompletableFuture that completes when the task finishes
+     * @return a handle for the executed task
      */
-    CompletableFuture<Void> runImmediately(SchedulerRunnable runnable);
+    CompletablePulseTask runImmediately(SchedulerRunnable runnable);
 
     /**
      * Checks whether the scheduler is currently disabled.
