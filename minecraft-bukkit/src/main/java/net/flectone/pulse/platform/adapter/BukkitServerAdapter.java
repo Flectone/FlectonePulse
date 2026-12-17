@@ -28,6 +28,7 @@ import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.provider.PaperItemNameProvider;
 import net.flectone.pulse.resolver.ReflectionResolver;
+import net.flectone.pulse.scheduler.CompletablePulseTask;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.serializer.ComponentSerializer;
 import net.flectone.pulse.service.FPlayerService;
@@ -129,7 +130,12 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
 
             CompletableFuture<String> completableFuture = new CompletableFuture<>();
 
-            taskScheduler.runRegion(regionFPlayer, () -> completableFuture.complete(getTPS()));
+            CompletablePulseTask regionTask = taskScheduler.runRegion(regionFPlayer, () -> completableFuture.complete(getTPS()));
+            regionTask.future().whenComplete((_, throwable) -> {
+                if (throwable != null && !completableFuture.isDone()) {
+                    completableFuture.cancel(false);
+                }
+            });
 
             return taskScheduler.await(completableFuture, UNKNOWN_TPS, "TPS of the region of " + regionFPlayer.name());
         }
@@ -388,7 +394,8 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
             return getLegacyItemName(bukkitItem);
         }
 
-        return getLegacyItemName(bukkitItem) + ".name";
+        String legacyName = getLegacyItemName(bukkitItem);
+        return legacyName.isEmpty() ? "" : legacyName + ".name";
     }
 
     @Override
@@ -444,17 +451,26 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
     }
 
     private @NonNull String getModernItemName(@NonNull Material material) {
-        return (material.isBlock() ? "block" : "item") + ".minecraft." + material.toString().toLowerCase();
+        return (material.isBlock() ? "block" : "item") + ".minecraft." + material.toString().toLowerCase(Locale.ROOT);
     }
 
     private @NonNull String getLegacyItemName(org.bukkit.inventory.@NonNull ItemStack itemStack) {
         try {
-            Object nmsStack = itemStack.getClass()
+            Class<?> craftItemStackClass = reflectionResolver.resolveClass(
+                    Bukkit.getServer().getClass().getPackage().getName() + ".inventory.CraftItemStack"
+            );
+            if (craftItemStackClass == null) return "";
+
+            Object nmsStack = craftItemStackClass
                     .getMethod("asNMSCopy", org.bukkit.inventory.ItemStack.class)
                     .invoke(null, itemStack);
+            if (nmsStack == null) return "";
 
             Object item = nmsStack.getClass().getMethod("getItem").invoke(nmsStack);
-            return (String) item.getClass().getMethod("getName").invoke(item);
+            if (item == null) return "";
+
+            String name = (String) item.getClass().getMethod("getName").invoke(item);
+            return name != null ? name : "";
         } catch (Exception _) {
             return "";
         }
