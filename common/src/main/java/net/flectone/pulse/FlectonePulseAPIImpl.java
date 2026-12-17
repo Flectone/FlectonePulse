@@ -127,6 +127,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // log plugin disabling
         fLogger.logDisabling();
 
+        // remove all head texts
+        instance.get(HeadTextRender.class).removeAll();
+
         // disable task scheduler (it can no longer be used on disable)
         instance.get(TaskScheduler.class).shutdown();
 

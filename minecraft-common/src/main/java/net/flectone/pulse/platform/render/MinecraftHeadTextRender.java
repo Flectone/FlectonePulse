@@ -129,23 +129,47 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                     List<HolderViewerEntity> expired = new ArrayList<>();
 
                     viewerEntities.computeIfPresent(viewer, (_, current) -> {
-                        List<HolderViewerEntity> alive = new ArrayList<>(current.size());
+                        expired.clear();
+
+                        List<HolderViewerEntity> surviving = new ArrayList<>(current.size());
+                        Set<Integer> fixedRows = new HashSet<>();
 
                         for (HolderViewerEntity entity : current) {
                             if (isExpired(entity, holderPlayer, viewerPlayer, holderWorld, distanceSquared, isSneaking, strictHolder, now)) {
                                 expired.add(entity);
                             } else {
-                                alive.add(entity.toBuilder()
-                                        .coordinates(holderCoordinates)
-                                        .row(alive.size())
-                                        .build()
-                                );
+                                surviving.add(entity);
+                                if (!entity.headText().movable()) {
+                                    fixedRows.add(entity.headText().row());
+                                }
                             }
                         }
 
                         if (expired.isEmpty()) return current;
+                        if (surviving.isEmpty()) return null;
 
-                        return alive.isEmpty() ? null : List.copyOf(alive);
+                        int nextMovableRow = 0;
+                        List<HolderViewerEntity> alive = new ArrayList<>(surviving.size());
+                        for (HolderViewerEntity entity : surviving) {
+                            int row;
+                            if (!entity.headText().movable()) {
+                                row = entity.headText().row();
+                            } else {
+                                while (fixedRows.contains(nextMovableRow)) {
+                                    nextMovableRow++;
+                                }
+                                row = nextMovableRow++;
+                            }
+
+                            alive.add(entity.toBuilder()
+                                    .coordinates(holderCoordinates)
+                                    .row(row)
+                                    .build()
+                            );
+                        }
+
+                        alive.sort(Comparator.comparingInt(HolderViewerEntity::row));
+                        return List.copyOf(alive);
                     });
 
                     destroy(holder, viewer, expired);
@@ -410,13 +434,25 @@ public class MinecraftHeadTextRender implements HeadTextRender {
 
     @Override
     public void setPassengers(@NonNull UUID holder, int[] entitiesIds) {
+        updatePlatformPassengers(holder, entitiesIds);
+        updatePassengers(holder);
+    }
+
+    public void setPassengers(@NonNull UUID holder, @NonNull UUID viewer, int[] entitiesIds) {
+        updatePlatformPassengers(holder, entitiesIds);
+
+        List<HolderViewerEntity> entities = getEntities(holder, viewer);
+        if (entities.isEmpty()) return;
+
+        sendPassengers(holder, viewer, entities);
+    }
+
+    private void updatePlatformPassengers(@NonNull UUID holder, int[] entitiesIds) {
         if (ArrayUtils.isEmpty(entitiesIds)) {
             platformPlayerPassengers.remove(holder);
         } else {
             platformPlayerPassengers.put(holder, entitiesIds);
         }
-
-        updatePassengers(holder);
     }
 
     @Override
@@ -816,8 +852,10 @@ public class MinecraftHeadTextRender implements HeadTextRender {
             return 8;
         } else if (serverVersion.isNewerThanOrEquals(ServerVersion.V_1_14)) {
             return 7;
-        } else {
+        } else if (serverVersion.isNewerThanOrEquals(ServerVersion.V_1_10)) {
             return 6;
+        } else {
+            return 5;
         }
     }
 }

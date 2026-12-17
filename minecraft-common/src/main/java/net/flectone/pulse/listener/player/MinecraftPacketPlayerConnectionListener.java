@@ -30,6 +30,7 @@ import net.flectone.pulse.model.event.player.PlayerPersistAndDisposeEvent;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.render.HeadTextRender;
+import net.flectone.pulse.platform.render.MinecraftHeadTextRender;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.FPlayerService;
@@ -115,7 +116,17 @@ public class MinecraftPacketPlayerConnectionListener implements PacketListener {
                 UUID playerUUID = platformPlayerAdapter.getPlayerByEntityId(wrapper.getEntityId());
                 if (playerUUID == null) return;
 
-                headTextRender.setPassengers(playerUUID, wrapper.getPassengers());
+                UUID viewerUUID = event.getUser().getUUID();
+                if (viewerUUID == null) return;
+
+                int[] passengers = wrapper.getPassengers();
+                event.getTasksAfterSend().add(() -> {
+                    if (headTextRender instanceof MinecraftHeadTextRender minecraftHeadTextRender) {
+                        minecraftHeadTextRender.setPassengers(playerUUID, viewerUUID, passengers);
+                    } else {
+                        headTextRender.setPassengers(playerUUID, passengers);
+                    }
+                });
             }
             case PacketType.Play.Server.UPDATE_ATTRIBUTES -> {
                 WrapperPlayServerUpdateAttributes wrapper = new WrapperPlayServerUpdateAttributes(event);
