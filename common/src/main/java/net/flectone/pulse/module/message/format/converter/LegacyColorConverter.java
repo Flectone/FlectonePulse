@@ -183,6 +183,9 @@ public class LegacyColorConverter {
     private @Nullable String extractLegacyHex(String input, int from) {
         StringBuilder builder = new StringBuilder(6);
         for (int i = from + 1, end = from + 12; i <= end; i += 2) {
+            if (input.charAt(i - 1) != '&') {
+                return null;
+            }
             char ch = input.charAt(i);
             if (!isHexDigit(ch)) {
                 return null;

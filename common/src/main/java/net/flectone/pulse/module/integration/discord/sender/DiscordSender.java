@@ -219,7 +219,10 @@ public class DiscordSender {
 
                                                 return Tag.inserting(messagePipeline.build(MessageContext.builder()
                                                         .module(discordModule.name())
+                                                        .sender(discordClient.sender())
+                                                        .receiver(fResolver)
                                                         .message(discordModule.localization(fResolver).formatReply())
+                                                        .flag(MessageFlag.USE_CACHE, false)
                                                         .tagResolvers(
                                                                 messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
                                                                 messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()

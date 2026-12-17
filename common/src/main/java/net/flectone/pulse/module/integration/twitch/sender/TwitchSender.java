@@ -61,7 +61,10 @@ public class TwitchSender {
 
                                             return Tag.inserting(messagePipeline.build(MessageContext.builder()
                                                     .module(twitchModule.name())
+                                                    .sender(twitchClient.sender())
+                                                    .receiver(fResolver)
                                                     .message(twitchModule.localization(fResolver).formatReply())
+                                                    .flag(MessageFlag.USE_CACHE, false)
                                                     .tagResolvers(
                                                             messagePipeline.resolver("reply_user", Tag.inserting(Component.text(StringUtils.defaultString(reply.getLeft())))),
                                                             messagePipeline.resolver("reply_message", (_, _) -> Tag.selfClosingInserting(messagePipeline.build(MessageContext.builder()

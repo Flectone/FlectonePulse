@@ -14,6 +14,7 @@ import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
+import net.flectone.pulse.model.event.message.context.ComponentMessageContext;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.module.message.format.padding.listener.PulsePaddingListener;
 import net.flectone.pulse.pipeline.MessagePipeline;
@@ -178,17 +179,21 @@ public class PaddingModuleImpl implements PaddingModule {
                     .build()
             );
 
-            return Tag.inserting(messagePipeline.build(MessageContext.builder()
-                    .module(this.name())
-                    .sender(messageContext.sender())
-                    .receiver(messageContext.receiver())
-                    .message(start + leftSymbols + "<padding_text>" + rightSymbols + end)
-                    .flags(messageContext.flags())
-                    .flags(
-                            new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.PADDING_MODULE},
-                            new boolean[]{false, false}
+            return Tag.inserting(messagePipeline.build(ComponentMessageContext.builder()
+                    .base(MessageContext.builder()
+                            .module(this.name())
+                            .sender(messageContext.sender())
+                            .receiver(messageContext.receiver())
+                            .message(start + leftSymbols + "<padding_text>" + rightSymbols + end)
+                            .flags(messageContext.flags())
+                            .flags(
+                                    new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.PADDING_MODULE},
+                                    new boolean[]{false, false}
+                            )
+                            .tagResolver(messagePipeline.resolver("padding_text", paddingComponent))
+                            .build()
                     )
-                    .tagResolver(messagePipeline.resolver("padding_text", paddingComponent))
+                    .component(paddingComponent)
                     .build()
             ));
         }
@@ -214,15 +219,10 @@ public class PaddingModuleImpl implements PaddingModule {
                 int rightCount = count - leftCount;
 
                 // decide what to do with the extra symbol repetition
-                if (count % 2 != 0) {
-                    if (type == Message.Format.Padding.Type.CENTER_RIGHT) {
-                        rightCount++;
-                        leftCount = count - rightCount;
-                    } else {
-                        // CENTER and CENTER_LEFT behave in the same way
-                        leftCount++;
-                        rightCount = count - leftCount;
-                    }
+                if (count % 2 != 0 && type != Message.Format.Padding.Type.CENTER_RIGHT) {
+                    // CENTER and CENTER_LEFT behave in the same way
+                    leftCount++;
+                    rightCount--;
                 }
 
                 yield Pair.of(leftCount, rightCount);
