@@ -72,11 +72,13 @@ public class SpongeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = spongeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        try {
-            minecraftServer.getCommands().getDispatcher().execute(command, minecraftServer.createCommandSourceStack());
-        } catch (CommandSyntaxException e) {
-            fLogger.warning(e);
-        }
+        minecraftServer.execute(() -> {
+            try {
+                minecraftServer.getCommands().getDispatcher().execute(command, minecraftServer.createCommandSourceStack());
+            } catch (CommandSyntaxException e) {
+                fLogger.warning(e);
+            }
+        });
     }
 
     @Override

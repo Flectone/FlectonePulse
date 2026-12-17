@@ -25,7 +25,6 @@ import net.flectone.pulse.constant.PlatformType;
 import net.flectone.pulse.converter.AdventureHoverConverter;
 import net.flectone.pulse.converter.IconConverter;
 import net.flectone.pulse.decorator.ComponentDecorator;
-import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
@@ -76,7 +75,7 @@ public class FabricServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = fabricFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command);
+        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command));
     }
 
     @Override
@@ -84,10 +83,10 @@ public class FabricServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = fabricFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
-        if (player == null) return;
-
         minecraftServer.execute(() -> {
+            ServerPlayer player = minecraftServer.getPlayerList().getPlayer(uuid);
+            if (player == null) return;
+
             minecraftServer.getCommands().performPrefixedCommand(fabricVersionAdapter.createCommandSourceStack(player), command);
         });
     }

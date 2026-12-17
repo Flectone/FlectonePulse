@@ -43,6 +43,7 @@ import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.util.CachedServerIcon;
 import org.jspecify.annotations.NonNull;
@@ -90,7 +91,7 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
                 Player regionPlayer = Bukkit.getPlayer(uuid);
                 if (regionPlayer == null) return;
 
-                Bukkit.dispatchCommand(regionPlayer, command);
+                dispatchPlayerCommand(regionPlayer, command);
             });
             return;
         }
@@ -98,7 +99,25 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
         Player player = Bukkit.getPlayer(uuid);
         if (player == null) return;
 
-        taskScheduler.runSync(() -> Bukkit.dispatchCommand(player, command));
+        taskScheduler.runSync(() -> {
+            Player currentPlayer = Bukkit.getPlayer(uuid);
+            if (currentPlayer == null) return;
+
+            dispatchPlayerCommand(currentPlayer, command);
+        });
+    }
+
+    private void dispatchPlayerCommand(@NonNull Player player, @NonNull String command) {
+        PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(player, "/" + command);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return;
+
+        String finalCommand = event.getMessage();
+        if (finalCommand.startsWith("/")) {
+            finalCommand = finalCommand.substring(1);
+        }
+
+        Bukkit.dispatchCommand(player, finalCommand);
     }
 
     @Override
@@ -119,11 +138,11 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
     }
 
     private String getTPS() {
-        if (getTPSMethodPair == null) {
-            getTPSMethodPair = findGetTPSMethod();
-        }
-
         try {
+            if (getTPSMethodPair == null) {
+                getTPSMethodPair = findGetTPSMethod();
+            }
+
             double[] recentTps = (double[]) getTPSMethodPair.getLeft().invoke(getTPSMethodPair.getRight());
             double tps = Math.min(Math.round(recentTps[0] * 10.0) / 10.0, 20.0);
             return String.valueOf(tps);

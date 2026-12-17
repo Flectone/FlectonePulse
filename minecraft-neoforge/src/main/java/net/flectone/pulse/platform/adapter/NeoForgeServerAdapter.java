@@ -19,7 +19,6 @@ import net.flectone.pulse.constant.PlatformType;
 import net.flectone.pulse.converter.AdventureHoverConverter;
 import net.flectone.pulse.converter.IconConverter;
 import net.flectone.pulse.decorator.ComponentDecorator;
-import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
@@ -62,7 +61,6 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
     private final MinecraftPacketProvider packetProvider;
     private final AdventureHoverConverter adventureHoverConverter;
     private final NeoForgeTpsTracker tpsTracker;
-    private final FLogger fLogger;
     private final ComponentDecorator componentDecorator;
     private final RandomGenerator randomGenerator;
     private final IconConverter iconConverter;
@@ -74,7 +72,7 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
         MinecraftServer minecraftServer = neoForgeFlectonePulse.getMinecraftServer();
         if (minecraftServer == null) return;
 
-        minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command);
+        minecraftServer.execute(() -> minecraftServer.getCommands().performPrefixedCommand(minecraftServer.createCommandSourceStack(), command));
     }
 
     @Override
@@ -187,7 +185,8 @@ public class NeoForgeServerAdapter implements PlatformServerAdapter {
 
     @Override
     public @NonNull File getWhitelistFile() {
-        return neoForgeFlectonePulse.getLoader().getContainer().getModInfo().getOwningFile().getFile().getFilePath().getParent().resolve("whitelist.json").toFile();
+        MinecraftServer minecraftServer = neoForgeFlectonePulse.getMinecraftServer();
+        return minecraftServer != null ? minecraftServer.getFile("whitelist.json").toFile() : new File("whitelist.json");
     }
 
     @Override
