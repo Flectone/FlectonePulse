@@ -49,48 +49,51 @@ public class UrlFormatterImpl implements UrlFormatter {
     }
 
     @Override
-    public @NonNull String getDomainName(@Nullable String url)  {
+    public @NonNull String getDomainName(@Nullable String url) {
         if (StringUtils.isEmpty(url)) return "";
 
         try {
-            return new URI(url).getHost();
+            String host = new URI(url).getHost();
+            if (host != null) {
+                return host;
+            }
         } catch (URISyntaxException _) {
-            // fallback
-            String remainder = url;
-
-            String[] schemeParts = remainder.split("://", 2);
-            if (schemeParts.length == 2) {
-                remainder = schemeParts[1];
-            }
-
-            String[] userInfoParts = remainder.split("@", 2);
-            if (userInfoParts.length == 2) {
-                remainder = userInfoParts[1];
-            }
-
-            String[] pathParts = remainder.split("/", 2);
-            if (pathParts.length == 2) {
-                remainder = pathParts[0];
-            }
-
-            String[] queryParts = remainder.split("\\?", 2);
-            if (queryParts.length == 2) {
-                remainder = queryParts[0];
-            }
-
-            String[] fragmentParts = remainder.split("#", 2);
-            if (fragmentParts.length == 2) {
-                remainder = fragmentParts[0];
-            }
-
-            String[] portParts = remainder.split(":", 2);
-            if (portParts.length == 2) {
-                remainder = portParts[0];
-            }
-
-            return remainder;
+            // fallback below
         }
 
+        String remainder = url;
+
+        String[] schemeParts = remainder.split("://", 2);
+        if (schemeParts.length == 2) {
+            remainder = schemeParts[1];
+        }
+
+        String[] userInfoParts = remainder.split("@", 2);
+        if (userInfoParts.length == 2) {
+            remainder = userInfoParts[1];
+        }
+
+        String[] pathParts = remainder.split("/", 2);
+        if (pathParts.length == 2) {
+            remainder = pathParts[0];
+        }
+
+        String[] queryParts = remainder.split("\\?", 2);
+        if (queryParts.length == 2) {
+            remainder = queryParts[0];
+        }
+
+        String[] fragmentParts = remainder.split("#", 2);
+        if (fragmentParts.length == 2) {
+            remainder = fragmentParts[0];
+        }
+
+        String[] portParts = remainder.split(":", 2);
+        if (portParts.length == 2) {
+            remainder = portParts[0];
+        }
+
+        return remainder;
     }
 
 }

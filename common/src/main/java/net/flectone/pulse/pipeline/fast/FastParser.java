@@ -679,7 +679,8 @@ final class FastParser {
     private @Nullable Tag resolveTag(@NonNull TagInfo info) {
         if (!info.closing) {
             if (info.name.equals("click") && resolver.has(info.name)) {
-                return createClickTag(info.arguments);
+                Tag click = createClickTag(info.arguments);
+                if (click != null) return click;
             }
 
             if (info.name.equals("hover") && resolver.has(info.name)) {

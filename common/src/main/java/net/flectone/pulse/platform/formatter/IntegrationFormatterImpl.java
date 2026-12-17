@@ -18,6 +18,7 @@ import org.apache.commons.lang3.RegExUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -84,8 +85,10 @@ public class IntegrationFormatterImpl implements IntegrationFormatter {
 
     private String clearMessage(String message) {
         String[] filter = fileFacade.integration().clearMessageFilter().toArray(String[]::new);
+        String[] replacements = new String[filter.length];
+        Arrays.fill(replacements, StringUtils.EMPTY);
 
-        String cleared = StringUtils.replaceEach(message, filter, new String[filter.length]);
+        String cleared = StringUtils.replaceEach(message, filter, replacements);
 
         cleared = RegExUtils.replaceAll(
                 (CharSequence) cleared,

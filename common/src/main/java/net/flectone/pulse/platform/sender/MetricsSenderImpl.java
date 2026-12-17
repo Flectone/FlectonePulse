@@ -6,6 +6,7 @@ import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.model.dto.MetricsDTO;
 
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -23,29 +24,39 @@ public class MetricsSenderImpl implements MetricsSender {
 
     @Override
     public void sendMetrics(MetricsDTO metrics) {
+        HttpURLConnection connection = null;
         try {
             String jsonData = gson.toJson(metrics);
 
+            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzipOS = new GZIPOutputStream(byteArrayOutputStream)) {
+                gzipOS.write(jsonData.getBytes(StandardCharsets.UTF_8));
+            }
+
+            byte[] compressed = byteArrayOutputStream.toByteArray();
+
             URL url = new URI(FLECTONEPULSE_API_URL).toURL();
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
-            connection.setRequestProperty("Content-Length", String.valueOf(jsonData.getBytes(StandardCharsets.UTF_8).length));
+            connection.setRequestProperty("Content-Length", String.valueOf(compressed.length));
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("Content-Encoding", "gzip");
             connection.setDoOutput(true);
 
-            try (OutputStream os = connection.getOutputStream();
-                 GZIPOutputStream gzipOS = new GZIPOutputStream(os)) {
-                gzipOS.write(jsonData.getBytes(StandardCharsets.UTF_8));
+            try (OutputStream os = connection.getOutputStream()) {
+                os.write(compressed);
             }
 
-            connection.disconnect();
             connection.getResponseCode();
 
         } catch (Exception _) {
             // ignore errors
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 

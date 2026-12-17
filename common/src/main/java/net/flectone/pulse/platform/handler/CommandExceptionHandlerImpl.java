@@ -13,9 +13,11 @@ import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.MessageContext;
+import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.service.SocialService;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.Tag;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.exception.ArgumentParseException;
 import org.incendo.cloud.exception.CommandExecutionException;
 import org.incendo.cloud.exception.InvalidSyntaxException;
@@ -32,6 +34,7 @@ public class CommandExceptionHandlerImpl implements CommandExceptionHandler {
 
     private final FileFacade fileFacade;
     private final MessageDispatcher messageDispatcher;
+    private final MessagePipeline messagePipeline;
     private final SocialService socialService;
     private final FLogger fLogger;
 
@@ -43,23 +46,30 @@ public class CommandExceptionHandlerImpl implements CommandExceptionHandler {
                 .command().exception();
 
         Throwable throwable = context.exception().getCause();
-        String message = switch (throwable) {
-            case BooleanParser.BooleanParseException e -> Strings.CS.replace(
-                    localizationException.parseBoolean(), "<input>", e.input()
-            );
-            case NumberParseException e -> Strings.CS.replace(
-                    localizationException.parseNumber(), "<input>", e.input()
-            );
-            case DurationParser.DurationParseException e -> Strings.CS.replace(
-                    localizationException.parseNumber(), "<input>", e.input()
-            );
-            case StringParser.StringParseException e -> Strings.CS.replace(
-                    localizationException.parseString(), "<input>", e.input()
-            );
-            default -> Strings.CS.replace(
-                    localizationException.parseUnknown(), "<input>", String.valueOf(throwable.getMessage())
-            );
-        };
+        String message;
+        String input;
+        switch (throwable) {
+            case BooleanParser.BooleanParseException e -> {
+                message = localizationException.parseBoolean();
+                input = e.input();
+            }
+            case NumberParseException e -> {
+                message = localizationException.parseNumber();
+                input = e.input();
+            }
+            case DurationParser.DurationParseException e -> {
+                message = localizationException.parseNumber();
+                input = e.input();
+            }
+            case StringParser.StringParseException e -> {
+                message = localizationException.parseString();
+                input = e.input();
+            }
+            default -> {
+                message = localizationException.parseUnknown();
+                input = throwable == null ? "" : String.valueOf(throwable.getMessage());
+            }
+        }
 
         messageDispatcher.dispatch(EventMetadata.builder()
                 .messageContext(fResolver -> MessageContext.builder()
@@ -67,6 +77,7 @@ public class CommandExceptionHandlerImpl implements CommandExceptionHandler {
                         .sender(fPlayer)
                         .receiver(fResolver)
                         .message(message)
+                        .tagResolver(messagePipeline.resolver("input", Tag.inserting(Component.text(StringUtils.defaultString(input)))))
                         .build()
                 )
                 .build()
@@ -127,11 +138,8 @@ public class CommandExceptionHandlerImpl implements CommandExceptionHandler {
                         .module(ModuleName.ERROR)
                         .sender(fPlayer)
                         .receiver(fResolver)
-                        .message(Strings.CS.replace(
-                                fileFacade.localization(socialService.getSetting(fPlayer, SettingText.LOCALE)).command().exception().execution(),
-                                "<exception>",
-                                context.exception().getMessage()
-                        ))
+                        .message(fileFacade.localization(socialService.getSetting(fPlayer, SettingText.LOCALE)).command().exception().execution())
+                        .tagResolver(messagePipeline.resolver("exception", Tag.inserting(Component.text(StringUtils.defaultString(context.exception().getMessage())))))
                         .build()
                 )
                 .build()

@@ -31,7 +31,7 @@ public class DisableSenderImpl implements DisableSender {
         // skip message for entities
         if (!(entity instanceof FPlayer fPlayer)) return true;
 
-        Localization.Command.Chatsetting localization = fileFacade.localization(socialService.getSetting(fReceiver, SettingText.LOCALE)).command().chatsetting();
+        Localization.Command.Chatsetting localization = fileFacade.localization(socialService.getSetting(fPlayer, SettingText.LOCALE)).command().chatsetting();
 
         String disableMessage = fPlayer.equals(fReceiver)
                 ? localization.disabledSelf()

@@ -51,8 +51,8 @@ public class TimeFormatterImpl implements TimeFormatter {
     private boolean isZeroComponent(String part) {
         int unitIndex = 0;
         while (unitIndex < part.length() && (Character.isDigit(part.charAt(unitIndex))
-                || part.charAt(unitIndex) == '.')
-                || part.charAt(unitIndex) == ',') {
+                || part.charAt(unitIndex) == '.'
+                || part.charAt(unitIndex) == ',')) {
             unitIndex++;
         }
 
@@ -67,8 +67,8 @@ public class TimeFormatterImpl implements TimeFormatter {
     private String simplify(String part) {
         int unitIndex = 0;
         while (unitIndex < part.length() && (Character.isDigit(part.charAt(unitIndex))
-                || part.charAt(unitIndex) == '.')
-                || part.charAt(unitIndex) == ',') {
+                || part.charAt(unitIndex) == '.'
+                || part.charAt(unitIndex) == ',')) {
             unitIndex++;
         }
 

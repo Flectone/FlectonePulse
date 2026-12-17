@@ -76,18 +76,43 @@ public final class CachingTagResolver implements TagResolver {
 
         // multiple unique keys seen, use map
         if (cachedTags != null) {
-            return cachedTags.computeIfAbsent(key, _ -> handler.apply(arguments, context));
-        }
+            if (cachedTags.containsKey(key)) {
+                return cachedTags.get(key);
+            }
 
-        // first call, store in fields to avoid map allocation
-        if (cachedKey == null) {
-            cachedKey = key;
-            cachedTag = handler.apply(arguments, context);
-            return cachedTag;
+            try {
+                Tag tag = handler.apply(arguments, context);
+                cachedTags.put(key, tag);
+                return tag;
+            } catch (ParsingException e) {
+                fLogger.warning(e);
+                return null;
+            }
         }
 
         // same key as before, return cached result
-        if (cachedKey.equals(key)) return cachedTag;
+        if (key.equals(cachedKey)) return cachedTag;
+
+        // first call, store in fields to avoid map allocation
+        if (cachedKey == null) {
+            try {
+                Tag tag = handler.apply(arguments, context);
+                if (cachedTags != null) {
+                    cachedTags.put(key, tag);
+                } else if (cachedKey == null) {
+                    cachedKey = key;
+                    cachedTag = tag;
+                } else if (!cachedKey.equals(key)) {
+                    cachedTags = new HashMap<>();
+                    cachedTags.put(cachedKey, cachedTag);
+                    cachedTags.put(key, tag);
+                }
+                return tag;
+            } catch (ParsingException e) {
+                fLogger.warning(e);
+                return null;
+            }
+        }
 
         // second unique key seen, upgrade to map
         cachedTags = new HashMap<>();

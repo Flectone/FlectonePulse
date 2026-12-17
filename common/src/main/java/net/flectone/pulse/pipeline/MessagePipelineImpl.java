@@ -131,16 +131,14 @@ public class MessagePipelineImpl implements MessagePipeline {
 
         Component component = deserialize(formattedContext);
 
-        MessageFormattedEvent messageFormattedEvent = eventDispatcher.dispatch(new MessageFormattedEvent(eventMetadata, formattedContext, component));
-        if (messageFormattedEvent.cancelled()) return Component.empty();
-
-        component = messageFormattedEvent.component();
-
         if (formattedContext.isFlag(MessageFlag.USE_CACHE)) {
             messageContextCache.put(messageContextCacheKey, component);
         }
 
-        return component;
+        MessageFormattedEvent messageFormattedEvent = eventDispatcher.dispatch(new MessageFormattedEvent(eventMetadata, formattedContext, component));
+        if (messageFormattedEvent.cancelled()) return Component.empty();
+
+        return messageFormattedEvent.component();
     }
 
     private Optional<Component> getCachedComponent(@Nullable EventMetadata eventMetadata, MessageContext messageContext, MessageContext.CacheKey messageContextCacheKey) {
