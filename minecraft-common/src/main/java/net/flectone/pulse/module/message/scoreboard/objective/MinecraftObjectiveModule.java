@@ -109,7 +109,7 @@ public class MinecraftObjectiveModule extends ObjectiveModuleImpl {
     }
 
     private String getObjectiveName(FPlayer fPlayer, ScoreboardPosition scoreboardPosition) {
-        return "fp_" + scoreboardPosition.name() + "_" + fPlayer.id();
+        return "fp_" + scoreboardPosition.ordinal() + "_" + fPlayer.id();
     }
 
 }

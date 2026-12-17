@@ -27,14 +27,14 @@ import net.kyori.adventure.text.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 @Singleton
 public class MinecraftSidebarModule extends SidebarModuleImpl {
 
-    private final List<UUID> playerSidebars = new CopyOnWriteArrayList<>();
+    private final Set<UUID> playerSidebars = ConcurrentHashMap.newKeySet();
     private final Map<UUID, List<String>> playerSidebarContent = new ConcurrentHashMap<>();
 
     private final TaskScheduler taskScheduler;
@@ -70,12 +70,17 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
     }
 
     @Override
+    public void onDisable() {
+        super.onDisable();
+        playerSidebars.clear();
+        playerSidebarContent.clear();
+    }
+
+    @Override
     public void remove(FPlayer fPlayer) {
         playerSidebarContent.remove(fPlayer.uuid());
 
-        if (!playerSidebars.contains(fPlayer.uuid())) return;
-
-        playerSidebars.remove(fPlayer.uuid());
+        if (!playerSidebars.remove(fPlayer.uuid())) return;
 
         packetSender.send(fPlayer, new WrapperPlayServerScoreboardObjective(
                 getObjectiveName(fPlayer),
@@ -89,6 +94,7 @@ public class MinecraftSidebarModule extends SidebarModuleImpl {
     public void update(FPlayer fPlayer) {
         if (!playerSidebars.contains(fPlayer.uuid())) {
             create(fPlayer);
+            return;
         }
 
         send(fPlayer, WrapperPlayServerScoreboardObjective.ObjectiveMode.UPDATE);

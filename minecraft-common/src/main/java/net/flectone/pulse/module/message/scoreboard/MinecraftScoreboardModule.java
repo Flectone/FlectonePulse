@@ -85,9 +85,9 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     public void onEnable() {
         super.onEnable();
 
-        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
-            listenerRegistry.register(MinecraftPacketScoreboardListener.class);
+        listenerRegistry.register(MinecraftPacketScoreboardListener.class);
 
+        if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2) && !config().nameVisible()) {
             sendForAll(false);
         }
 
@@ -134,8 +134,6 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     @Override
     public void remove(@NonNull FPlayer fPlayer) {
         taskScheduler.runAsync(() -> {
-            if (moduleController.isDisabledFor(this, fPlayer)) return;
-
             Map<UUID, Team> receivers = playerReceiverTeamMap.remove(fPlayer.uuid());
             if (receivers != null && !receivers.isEmpty()) {
                 receivers.forEach((receiver, team) ->
@@ -334,7 +332,8 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
         }
 
         // 16 limit
-        String paddedRank = String.format("%06d", Integer.MAX_VALUE - weight);
+        int rank = Math.clamp(999999L - weight, 0, 999999);
+        String paddedRank = String.format("%06d", rank);
         String truncatedName = fPlayer.name().substring(0, Math.min(fPlayer.name().length(), 10));
         String paddedName = String.format("%-10s", truncatedName);
         return paddedRank + paddedName;

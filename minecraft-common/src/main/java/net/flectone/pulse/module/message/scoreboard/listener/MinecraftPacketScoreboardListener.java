@@ -2,6 +2,7 @@ package net.flectone.pulse.module.message.scoreboard.listener;
 
 import com.github.retrooper.packetevents.event.PacketListener;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSpawnEntity;
@@ -10,6 +11,7 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.module.message.scoreboard.MinecraftScoreboardModule;
+import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 
 import java.util.Collection;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import java.util.UUID;
 public class MinecraftPacketScoreboardListener implements PacketListener {
 
     private final MinecraftScoreboardModule scoreboardModule;
+    private final MinecraftPacketProvider packetProvider;
     
     @Override
     public void onPacketSend(PacketSendEvent event) {
@@ -33,7 +36,7 @@ public class MinecraftPacketScoreboardListener implements PacketListener {
             return;
         }
 
-        if (event.getPacketType() == PacketType.Play.Server.SPAWN_ENTITY) {
+        if (event.getPacketType() == PacketType.Play.Server.SPAWN_ENTITY && packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_2)) {
             if (scoreboardModule.config().nameVisible()) return;
 
             WrapperPlayServerSpawnEntity wrapperPlayServerSpawnEntity = new WrapperPlayServerSpawnEntity(event);

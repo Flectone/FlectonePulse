@@ -125,7 +125,7 @@ public class SidebarModuleImpl implements SidebarModule {
     }
 
     protected String getObjectiveName(FPlayer fPlayer) {
-        return "sb_" + fPlayer.uuid();
+        return "sb_" + fPlayer.id();
     }
 
     protected String getLineId(int index, FPlayer fPlayer) {
