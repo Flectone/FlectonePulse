@@ -28,7 +28,10 @@ public class HytaleToastRender implements ToastRender {
 
         PacketHandler packetHandler = playerRef.getPacketHandler();
 
-        ItemWithAllMetadata icon = new ItemStack(toast.icon(), 1).toPacket();
+        String iconId = toast.icon();
+        ItemWithAllMetadata icon = iconId == null || iconId.isBlank() || "Empty".equalsIgnoreCase(iconId)
+                ? null
+                : new ItemStack(iconId, 1).toPacket();
         NotificationUtil.sendNotification(packetHandler,
                 componentSerializer.toHytale(title),
                 Component.IS_NOT_EMPTY.test(description) ? componentSerializer.toHytale(description) : null,
