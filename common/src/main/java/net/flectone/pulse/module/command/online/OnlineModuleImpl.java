@@ -183,16 +183,16 @@ public class OnlineModuleImpl implements OnlineModule {
     @NonNull
     @Override
     public String parseTimeValue(FPlayer fPlayer, FPlayer fReceiver, String time) {
-        int lastIndex = time.lastIndexOf('_');
-        if (lastIndex != -1) {
-            time = time.substring(0, lastIndex);
+        Optional<TimeType> optionalType = TimeType.fromString(time);
+        if (optionalType.isPresent()) {
+            return String.valueOf(getTime(fPlayer, optionalType.get()));
         }
 
-        Optional<TimeType> optionalType = TimeType.fromString(time);
-        if (optionalType.isEmpty()) return "";
+        int lastIndex = time.lastIndexOf('_');
+        if (lastIndex == -1) return "";
 
-        TimeType type = optionalType.get();
-        return lastIndex != -1 ? getTimeFormatted(fPlayer, fReceiver, type) : String.valueOf(getTime(fPlayer, type));
+        optionalType = TimeType.fromString(time.substring(0, lastIndex));
+        return optionalType.map(type -> getTimeFormatted(fPlayer, fReceiver, type)).orElse("");
     }
 
     @Override
