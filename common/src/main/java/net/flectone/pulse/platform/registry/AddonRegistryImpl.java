@@ -122,6 +122,13 @@ public class AddonRegistryImpl implements AddonRegistry {
 
         if (!hasLoadedDependencies(id, descriptor)) return;
 
+        try {
+            loadAddonLibraries(descriptor.libraries());
+        } catch (Throwable e) {
+            fLogger.warning("Failed to load libraries for addon '%s'", e, id);
+            return;
+        }
+
         registerAddon(id, descriptor, addon, null);
     }
 

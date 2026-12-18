@@ -426,8 +426,12 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
             Class<?> fieldType = fieldTypes.get(name.toLowerCase(Locale.ROOT));
             if (fieldType != null && Map.class.isAssignableFrom(fieldType)) continue;
 
-            if (defaultValue instanceof ObjectNode defaultChild && hasRestorableNulls(defaultChild, parsedValue, fieldType)) {
-                return true;
+            if (defaultValue instanceof ObjectNode defaultChild) {
+                if (fieldType == Destination.class && isDifferentDestinationType(defaultChild, parsedValue)) continue;
+
+                if (hasRestorableNulls(defaultChild, parsedValue, fieldType)) {
+                    return true;
+                }
             }
         }
 
