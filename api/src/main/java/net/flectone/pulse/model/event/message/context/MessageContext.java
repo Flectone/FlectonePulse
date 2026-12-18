@@ -44,7 +44,13 @@ public interface MessageContext {
      * @return the pre-filled builder
      */
     default MessageContextImpl.MessageContextImplBuilder toBuilder() {
-        return base().toBuilder();
+        MessageContext base = base();
+        TagResolver resolver = tagResolver();
+        if (resolver != base.tagResolver()) {
+            return base.withTagResolver(resolver).toBuilder();
+        }
+
+        return base.toBuilder();
     }
 
     /**
