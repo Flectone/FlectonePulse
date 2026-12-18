@@ -6,6 +6,8 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import net.flectone.pulse.dispatcher.MessageDispatcher;
 import net.flectone.pulse.file.FileFacade;
+import net.flectone.pulse.file.FilePathProvider;
+import net.flectone.pulse.file.FileWriter;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.module.command.poll.builder.MinecraftDialogPollBuilder;
 import net.flectone.pulse.pipeline.MessagePipeline;
@@ -30,6 +32,8 @@ public class MinecraftPollModule extends PollModuleImpl {
 
     @Inject
     public MinecraftPollModule(FileFacade fileFacade,
+                               FilePathProvider filePathProvider,
+                               FileWriter fileWriter,
                                FPlayerService fPlayerService,
                                ProxySender proxySender,
                                TaskScheduler taskScheduler,
@@ -45,7 +49,7 @@ public class MinecraftPollModule extends PollModuleImpl {
                                ProxyRegistry proxyRegistry,
                                SocialService socialService,
                                Gson gson) {
-        super(fileFacade, fPlayerService, proxySender, taskScheduler, commandParserProvider, messagePipeline, messageDispatcher, moduleController, commandModuleController, fLogger, proxyRegistry, listenerRegistry, socialService, gson);
+        super(fileFacade, filePathProvider, fileWriter, fPlayerService, proxySender, taskScheduler, commandParserProvider, messagePipeline, messageDispatcher, moduleController, commandModuleController, fLogger, proxyRegistry, listenerRegistry, socialService, gson);
 
         this.commandModuleController = commandModuleController;
         this.packetProvider = packetProvider;

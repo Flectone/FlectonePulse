@@ -12,6 +12,8 @@ import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.dispatcher.MessageDispatcher;
 import net.flectone.pulse.file.FileFacade;
+import net.flectone.pulse.file.FilePathProvider;
+import net.flectone.pulse.file.FileWriter;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
@@ -53,6 +55,8 @@ public class PollModuleImpl implements PollModule {
     private final Map<Integer, Poll> pollMap = new ConcurrentHashMap<>();
 
     private final FileFacade fileFacade;
+    private final FilePathProvider filePathProvider;
+    private final FileWriter fileWriter;
     private final FPlayerService fPlayerService;
     private final ProxySender proxySender;
     private final TaskScheduler taskScheduler;
@@ -293,7 +297,7 @@ public class PollModuleImpl implements PollModule {
         fileFacade.updateFilePack(filePack -> filePack.withCommand(filePack.command().withPoll(filePack.command().poll().withLastId(poll.getId() + 1))));
 
         try {
-            fileFacade.saveFiles();
+            fileWriter.save(filePathProvider.get(fileFacade.command()), fileFacade.command(), false);
         } catch (RuntimeException e) {
             fLogger.warning(e);
         }
