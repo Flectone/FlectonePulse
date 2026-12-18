@@ -275,7 +275,7 @@ public class ModerationServiceImpl implements ModerationService {
     @Override
     public boolean isAllowedTime(FPlayer fPlayer, long time, Map<Integer, Long> timeLimits) {
         if (time != -1 && time < 1) return false;
-        if (timeLimits.isEmpty()) return true;
+        if (fPlayer.isConsole() || timeLimits.isEmpty()) return true;
 
         int groupWeight = integrationModule.get().getGroupWeight(fPlayer);
 
