@@ -373,7 +373,7 @@ command:
     download_error: "<color:#ff7171>Failed to download atlas, it may not exist, please try again later"
     atlas_downloading: "<fcolor:2>[*] <fcolor:1>Atlas <fcolor:2><atlas> <fcolor:1>is downloading, wait..."
     header: "<fcolor:2>| <fcolor:1>Sprites from atlas <fcolor:2><atlas><fcolor:1>, total <fcolor:2><count> <br>"
-    line_element: "<white><hover:show_text:\"<fcolor:1>Copy <fcolor:2><sprite>\"><click:copy_to_clipboard:'<sprite:<atlas>:<sprite>>'><sprite:<atlas>:<sprite>> "
+    line_element: "<white><hover:show_text:\"<fcolor:1>Copy <fcolor:2><sprite>\"><click:copy_to_clipboard:'<sprite:<atlas>:<sprite>>'><sprite:<atlas>:<sprite>></click></hover></white> "
     footer: "<br><fcolor:2>| <click:run_command:\"<command> <prev_page>\">[<]</click> <fcolor:1>Page: <current_page>/<last_page> <fcolor:2><click:run_command:\"<command> <next_page>\">[>]"
   spy:
     format_true: "<fcolor:1>[*] You <color:#98FB98>enabled</color:#98FB98> spy mode"
@@ -405,7 +405,7 @@ command:
     null_category: "<color:#ff7171>This category does not exist"
     null_page: "<color:#ff7171>This page does not exist"
     header: "<fcolor:2>| <fcolor:1>Symbols from category <fcolor:2><category><fcolor:1>, total <fcolor:2><count> <br>"
-    line_element: "<fcolor:1><hover:show_text:\"<fcolor:1>Copy <fcolor:2><symbol>\"><click:copy_to_clipboard:'<symbol>'><symbol> "
+    line_element: "<fcolor:1><hover:show_text:\"<fcolor:1>Copy <fcolor:2><symbol>\"><click:copy_to_clipboard:'<symbol>'><symbol></click></hover> "
     footer: "<br><fcolor:2>| <click:run_command:\"<command> <prev_page>\">[<]</click> <fcolor:1>Page: <current_page>/<last_page> <fcolor:2><click:run_command:\"<command> <next_page>\">[>]"
   tell:
     null_player: "<color:#ff7171>This player does not exist"
