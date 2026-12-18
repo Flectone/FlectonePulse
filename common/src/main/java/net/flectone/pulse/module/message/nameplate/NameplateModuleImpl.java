@@ -101,6 +101,7 @@ public class NameplateModuleImpl implements NameplateModule {
     public void show(FPlayer fPlayer) {
         if (moduleController.isDisabledFor(this, fPlayer)) return;
         if (config().destination().type() != Destination.Type.HEAD_TEXT) return;
+        if (!headTextRender.isCorrectHolder(fPlayer.uuid())) return;
 
         HeadText headText = config().destination().headText();
         HeadText.HeadTextBuilder headTextBuilder = headText.toBuilder();
@@ -158,7 +159,13 @@ public class NameplateModuleImpl implements NameplateModule {
 
         long currentTick = taskScheduler.getCurrentTick();
         Long lastRefreshTick = lastRefreshTicks.get(fPlayer.uuid());
-        if (lastRefreshTick != null && currentTick - lastRefreshTick < refreshTicks) return false;
+        if (lastRefreshTick == null) {
+            long offset = Math.floorMod(fPlayer.uuid().hashCode(), refreshTicks);
+            lastRefreshTicks.put(fPlayer.uuid(), currentTick - offset);
+            return true;
+        }
+
+        if (currentTick - lastRefreshTick < refreshTicks) return false;
 
         lastRefreshTicks.put(fPlayer.uuid(), currentTick);
 
