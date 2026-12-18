@@ -33,6 +33,7 @@ public class PulsePlayerLoadListener implements PulseListener {
     private final PlaytimeService playtimeService;
     private final SocialService socialService;
     private final SkinService skinService;
+    private final PlayerSwitchService playerSwitchService;
     private final ProxySender proxySender;
     private final ProxyRegistry proxyRegistry;
     private final TaskScheduler taskScheduler;
@@ -44,6 +45,9 @@ public class PulsePlayerLoadListener implements PulseListener {
         UUID currentPlayerUUID = fPlayer.uuid();
         String currentPlayerName = platformPlayerAdapter.getName(currentPlayerUUID);
         String currentPlayerIp = platformPlayerAdapter.getIp(currentPlayerUUID);
+
+        // clear any stale server-switch state from a previous switch away from this server
+        playerSwitchService.setSwitching(currentPlayerUUID, false);
 
         // update moderations
         moderationService.invalidate(currentPlayerUUID);
