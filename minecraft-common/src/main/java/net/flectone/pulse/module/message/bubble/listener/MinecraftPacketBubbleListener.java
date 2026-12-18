@@ -35,6 +35,6 @@ public class MinecraftPacketBubbleListener implements PacketListener {
 
         FPlayer fPlayer = fPlayerService.getFPlayer(event.getUser().getUUID());
 
-        bubbleModule.add(fPlayer, message, Set.of());
+        bubbleModule.add(fPlayer, message, Set.copyOf(fPlayerService.getOnlineFPlayers()));
     }
 }

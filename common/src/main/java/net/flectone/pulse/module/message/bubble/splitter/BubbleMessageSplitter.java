@@ -62,15 +62,17 @@ public class BubbleMessageSplitter {
             }
 
             if (breakAt != -1) {
-                int chunkStart = trim(measure, start, breakAt, true);
-                int chunkEnd = trim(measure, chunkStart, breakAt, false);
+                char breakChar = measure.charAt(breakAt);
+                boolean keepOnNext = breakChar == OBJECT_MARKER || Character.isSurrogate(breakChar);
+                boolean dropWhitespace = !keepOnNext && Character.isWhitespace(breakChar);
+
+                int splitEnd = keepOnNext || dropWhitespace ? breakAt : breakAt + 1;
+                int chunkStart = trim(measure, start, splitEnd, true);
+                int chunkEnd = trim(measure, chunkStart, splitEnd, false);
 
                 chunks.add(buildChunk(pieces, chunkStart, chunkEnd, ""));
 
-                char breakChar = measure.charAt(breakAt);
-                start = breakChar == OBJECT_MARKER || Character.isSurrogate(breakChar)
-                        ? breakAt
-                        : breakAt + 1;
+                start = keepOnNext ? breakAt : breakAt + 1;
             } else {
                 chunks.add(buildChunk(pieces, start, end, wordBreakHint));
                 start = end;
