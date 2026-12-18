@@ -727,7 +727,7 @@ message:
     format_first_time: "<color:#4eff52>→ <display_name> <fcolor:1>welcome!"
   nameplate:
     values:
-      - "<display_name>"
+      - "<white><player_head_or:''></white><prefix><stream><fcolor:2><nickname><afk><suffix>"
       - "<fcolor:2><replacement:ping> <fcolor:1>ms"
   quit:
     format: "<color:#ff4e4e>← <display_name>"

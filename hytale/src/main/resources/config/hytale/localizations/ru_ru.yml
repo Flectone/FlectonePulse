@@ -701,7 +701,7 @@ message:
     format_first_time: "<color:#4eff52>-> <display_name> <fcolor:1>впервые тут!"
   nameplate:
     values:
-      - "<display_name>"
+      - "<prefix><stream><fcolor:2><nickname><afk><suffix>"
       - "<fcolor:2><replacement:ping> <fcolor:1>мс"
   quit:
     format: "<color:#ff4e4e><- <display_name>"
