@@ -10,6 +10,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -37,7 +38,7 @@ public class HytaleProfileResolver extends ProfileResolverImpl {
     @Nullable
     @Override
     public UUID resolveOnlineUUID(@NonNull String username) {
-        String url = HYTALE_API + username;
+        String url = HYTALE_API + URLEncoder.encode(username, StandardCharsets.UTF_8);
         return fetchProfile(url).map(PlayerData::id).orElse(null);
     }
 
@@ -49,13 +50,13 @@ public class HytaleProfileResolver extends ProfileResolverImpl {
     }
 
     private Optional<PlayerData> fetchProfile(String url) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .header("User-Agent", WebUtil.USER_AGENT)
-                .uri(URI.create(url))
-                .timeout(WebUtil.REQUEST_TIMEOUT)
-                .build();
-
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .header("User-Agent", WebUtil.USER_AGENT)
+                    .uri(URI.create(url))
+                    .timeout(WebUtil.REQUEST_TIMEOUT)
+                    .build();
+
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 200) {
                 return Optional.of(gson.fromJson(response.body(), ApiResponse.class))
@@ -65,6 +66,7 @@ public class HytaleProfileResolver extends ProfileResolverImpl {
         } catch (Exception e) {
             fLogger.warning(e);
         }
+
         return Optional.empty();
     }
 
