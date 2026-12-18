@@ -155,6 +155,7 @@ public class MinecraftScoreboardModule extends ScoreboardModuleImpl {
     // check MinecraftPacketScoreboardListener.class
     public boolean isModernPlayer(UUID uuid) {
         if (config().nameDistance() == -1) return false;
+        if (packetProvider.getServerVersion().isOlderThan(ServerVersion.V_26_2)) return false;
 
         User user = packetProvider.getUser(uuid);
         if (user == null) return false;

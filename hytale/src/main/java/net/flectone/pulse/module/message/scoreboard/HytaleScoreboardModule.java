@@ -103,12 +103,9 @@ public class HytaleScoreboardModule extends ScoreboardModuleImpl {
     @Override
     public void remove(@NonNull FPlayer fPlayer) {
         taskScheduler.runAsync(() -> {
-            if (moduleController.isDisabledFor(this, fPlayer)) return;
-
-            CustomName customName = teamMap.get(fPlayer.uuid());
+            CustomName customName = teamMap.remove(fPlayer.uuid());
             if (customName == null) return;
 
-            teamMap.remove(fPlayer.uuid());
             sendPacket(fPlayer.uuid(), customName.original(), null);
         });
     }
