@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import org.jspecify.annotations.NonNull;
@@ -267,7 +268,7 @@ public class NeoForgePlayerAdapter implements PlatformPlayerAdapter {
                 player.getArmorValue(),
                 player.experienceLevel,
                 player.getFoodData().getFoodLevel(),
-                player.getMainHandItem().getDamageValue()
+                Math.round(player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 10.0) / 10.0
         );
     }
 
@@ -340,7 +341,7 @@ public class NeoForgePlayerAdapter implements PlatformPlayerAdapter {
         if (effect == null) return false;
 
         MobEffectInstance effectInstance = player.getEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect));
-        return effectInstance != null && effectInstance.getDuration() > 0;
+        return effectInstance != null && (effectInstance.isInfiniteDuration() || effectInstance.getDuration() > 0);
     }
 
     @Override

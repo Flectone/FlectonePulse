@@ -338,7 +338,7 @@ public class FabricPlayerAdapter implements PlatformPlayerAdapter {
 
         ClientVersion clientVersion = packetProvider.getServerVersion().toClientVersion();
         MobEffectInstance effectInstance = fabricVersionAdapter.getEffect(player, potion.getId(clientVersion));
-        return effectInstance != null && effectInstance.getDuration() > 0;
+        return effectInstance != null && (effectInstance.getDuration() > 0 || effectInstance.getDuration() == -1);
     }
 
     @Override
