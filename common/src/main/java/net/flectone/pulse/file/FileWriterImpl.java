@@ -95,7 +95,7 @@ public class FileWriterImpl implements FileWriter {
                 comments.put(entry.path(), entry.description().trim());
             }
 
-            collectDescriptions(entry.type(), entry.path(), comments, new HashSet<>(), isHytale);
+            collectDescriptions(entry.type(), entry.path(), comments, new HashSet<>(), false);
         }
 
         try {

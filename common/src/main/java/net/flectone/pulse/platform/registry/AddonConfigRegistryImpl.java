@@ -17,6 +17,7 @@ import net.flectone.pulse.file.FileWriter;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.file.FilePack;
+import net.flectone.pulse.model.value.Destination;
 import net.flectone.pulse.service.SocialService;
 import net.flectone.pulse.util.LazyInstance;
 import org.jspecify.annotations.NonNull;
@@ -173,39 +174,32 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
         if (configs.isEmpty() && localizations.isEmpty()) return;
 
         FileFacade facade = fileFacade.get();
-        Set<AddonFileTarget> changedTargets = new LinkedHashSet<>();
-        Set<String> changedLocales = new LinkedHashSet<>();
+        Set<AddonFileTarget> targetsToSave = new LinkedHashSet<>();
+        Set<String> localesToSave = new LinkedHashSet<>();
 
         facade.updateFilePack(files -> {
             FilePack updated = files;
             for (Map.Entry<AddonFileTarget, Map<String, ConfigEntry<?>>> entry : configs.entrySet()) {
+                if (entry.getValue().isEmpty()) continue;
+
                 AddonFileTarget target = entry.getKey();
-                Map<String, Object> before = getAddons(updated, target);
                 updated = mergeConfigs(updated, target, entry.getValue());
-                if (!isSameYaml(before, getAddons(updated, target))) {
-                    changedTargets.add(target);
-                }
+                targetsToSave.add(target);
             }
 
             if (!localizations.isEmpty()) {
-                Map<String, Localization> beforeLocales = updated.localizations();
                 updated = mergeLocalizations(updated);
-                for (Map.Entry<String, Localization> locEntry : updated.localizations().entrySet()) {
-                    Localization before = beforeLocales.get(locEntry.getKey());
-                    if (!isSameYaml(before == null ? null : before.addons(), locEntry.getValue().addons())) {
-                        changedLocales.add(locEntry.getKey());
-                    }
-                }
+                localesToSave.addAll(updated.localizations().keySet());
             }
 
             return updated;
         });
 
-        for (AddonFileTarget target : changedTargets) {
+        for (AddonFileTarget target : targetsToSave) {
             saveTargetFile(target);
         }
 
-        for (String locale : changedLocales) {
+        for (String locale : localesToSave) {
             saveLocalizationFile(locale);
         }
     }
@@ -317,29 +311,18 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
     }
 
     private <T> void updateAndSaveConfig(@NonNull AddonFileTarget target, @NonNull ConfigEntry<T> entry) {
-        AtomicBoolean changed = new AtomicBoolean(false);
-
         fileFacade.get().updateFilePack(files -> {
             Map<String, Object> existing = getAddons(files, target);
-            Object rawBefore = existing == null ? null : existing.get(entry.key);
-
             Map<String, Object> sorted = existing == null ? new TreeMap<>() : new TreeMap<>(existing);
             mergeConfig(entry, sorted, target.getPath());
-
-            if (!isSameYaml(rawBefore, entry.value.get())) {
-                changed.set(true);
-            }
-
             return setAddons(files, target, sorted);
         });
 
-        if (changed.get()) {
-            saveTargetFile(target);
-        }
+        saveTargetFile(target);
     }
 
     private <T> void updateAndSaveLocalization(@NonNull LocalizationEntry<T> entry) {
-        Set<String> changedLocales = new LinkedHashSet<>();
+        Set<String> localesToSave = new LinkedHashSet<>();
 
         fileFacade.get().updateFilePack(files -> {
             Map<String, Localization> updatedLocales = new LinkedHashMap<>(files.localizations().size());
@@ -356,18 +339,15 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
                 sorted.put(entry.key, parsed);
                 loaded.put(locale, parsed);
 
-                if (!isSameYaml(rawBefore, parsed)) {
-                    changedLocales.add(locale);
-                }
-
                 updatedLocales.put(locale, localization.withAddons(sorted));
+                localesToSave.add(locale);
             }
 
             entry.values.set(Map.copyOf(loaded));
             return files.withLocalizations(Map.copyOf(updatedLocales));
         });
 
-        for (String locale : changedLocales) {
+        for (String locale : localesToSave) {
             saveLocalizationFile(locale);
         }
     }
@@ -482,13 +462,25 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
             }
 
             if (userValue.isObject() && defaultValue instanceof ObjectNode defaultObject) {
-                merged.set(name, deepMerge(defaultObject, userValue, fieldType));
+                if (fieldType == Destination.class && isDifferentDestinationType(defaultObject, userValue)) {
+                    merged.set(name, userValue.deepCopy());
+                } else {
+                    merged.set(name, deepMerge(defaultObject, userValue, fieldType));
+                }
             } else {
                 merged.set(name, userValue.deepCopy());
             }
         }
 
         return merged;
+    }
+
+    private boolean isDifferentDestinationType(@NonNull ObjectNode defaultObject, @NonNull JsonNode userValue) {
+        JsonNode defaultType = defaultObject.get("type");
+        JsonNode userType = userValue.get("type");
+        if (defaultType == null || userType == null) return false;
+
+        return !defaultType.asString("").equalsIgnoreCase(userType.asString(""));
     }
 
     private Map<String, Class<?>> getFieldTypes(@NonNull Class<?> type) {
@@ -508,13 +500,6 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
         }
 
         return result;
-    }
-
-    private boolean isSameYaml(@Nullable Object a, @Nullable Object b) {
-        if (a == b) return true;
-        if (a == null || b == null) return false;
-
-        return yamlMapper.valueToTree(a).equals(yamlMapper.valueToTree(b));
     }
 
     private @Nullable Map<String, Object> getAddons(@NonNull FileFacade facade, @NonNull AddonFileTarget target) {

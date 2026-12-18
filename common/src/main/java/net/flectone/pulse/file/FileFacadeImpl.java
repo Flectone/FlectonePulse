@@ -144,6 +144,7 @@ public class FileFacadeImpl implements FileFacade {
     @Override
     public void updateFilePack(UnaryOperator<FilePack> filePackOperator) {
         files = filePackOperator.apply(files);
+        defaultLocalization = files.localizations().get(files.config().language().type());
     }
 
     @Override
