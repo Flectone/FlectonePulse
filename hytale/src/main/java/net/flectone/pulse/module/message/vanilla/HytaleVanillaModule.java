@@ -87,7 +87,7 @@ public class HytaleVanillaModule extends VanillaModuleImpl {
         hytaleListenerRegistry.registerOutboundFilter((playerRef, packet) -> {
             if (!moduleController.isEnable(this)) return false;
 
-            if (packet instanceof ServerMessage chatMessage) {
+            if (packet instanceof ServerMessage chatMessage && chatMessage.message != null) {
                 Optional<ParsedComponent> parsedComponent = extractor.extract(chatMessage.message);
                 if (parsedComponent.isPresent()) {
                     send(fPlayerService.getFPlayer(playerRef.getUuid()), parsedComponent.get());

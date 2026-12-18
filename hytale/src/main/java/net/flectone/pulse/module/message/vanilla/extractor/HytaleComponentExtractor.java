@@ -28,6 +28,8 @@ public class HytaleComponentExtractor extends ComponentExtractor<FormattedMessag
 
     @Override
     public String extractTranslationKey(FormattedMessage message) {
+        if (message == null) return null;
+
         if (StringUtils.isNotEmpty(message.messageId)) {
             return message.messageId;
         }

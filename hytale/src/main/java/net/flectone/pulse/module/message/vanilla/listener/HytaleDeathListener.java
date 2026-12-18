@@ -7,6 +7,7 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.DeathSystems;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
@@ -56,9 +57,21 @@ public class HytaleDeathListener extends DeathSystems.OnDeathSystem {
         Map<Integer, Object> arguments = HashMap.newHashMap(2);
         arguments.put(0, fTarget);
 
+        com.hypixel.hytale.server.core.Message deathMessage = deathComponent.getDeathMessage();
+        if (deathMessage == null) {
+            Damage deathInfo = deathComponent.getDeathInfo();
+            if (deathInfo != null) {
+                deathMessage = deathInfo.getDeathMessage(ref, store);
+            }
+        }
+
+        Object killer = deathMessage != null
+                ? hytaleComponentExtractor.extractArguments(deathMessage.getFormattedMessage()).get(0)
+                : null;
+
         String translationKey;
-        if (deathComponent.getDeathMessage() != null) {
-            arguments.put(1, hytaleComponentExtractor.extractArguments(deathComponent.getDeathMessage().getFormattedMessage()).get(0));
+        if (killer != null) {
+            arguments.put(1, killer);
             translationKey = DEATH_KILLED_BY_TRANSLATION_KEY;
         } else {
             translationKey = DEATH_TRANSLATION_KEY;
