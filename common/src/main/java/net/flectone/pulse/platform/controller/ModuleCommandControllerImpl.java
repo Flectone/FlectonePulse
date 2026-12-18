@@ -9,6 +9,7 @@ import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.module.ModuleCommand;
 import net.flectone.pulse.platform.registry.CommandRegistry;
+import net.flectone.pulse.platform.registry.CommandRegistryImpl;
 import net.flectone.pulse.util.LazyInstance;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.incendo.cloud.Command;
@@ -55,7 +56,9 @@ public class ModuleCommandControllerImpl implements ModuleCommandController {
     // when changing the plugin language at runtime
     @Override
     public void clearPrompts(ModuleCommand abstractModuleCommand) {
-        if (fileFacade.config().internal().unregisterCommandOnReload()) {
+        if (fileFacade.config().internal().unregisterCommandOnReload()
+                && commandRegistry.get() instanceof CommandRegistryImpl<?> impl
+                && impl.isUnregisterSupported()) {
             commandPromptsMap.remove(abstractModuleCommand.name());
         }
     }

@@ -84,6 +84,10 @@ public abstract class CommandRegistryImpl<S> implements CommandRegistry {
         manager.command(command);
     }
 
+    public boolean isUnregisterSupported() {
+        return false;
+    }
+
     @Override
     public void unregisterCommand(String name) {
         // not supported

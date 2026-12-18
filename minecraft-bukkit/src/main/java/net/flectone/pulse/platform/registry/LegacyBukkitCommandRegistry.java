@@ -75,6 +75,11 @@ public class LegacyBukkitCommandRegistry extends CommandRegistryImpl<CommandSend
     }
 
     @Override
+    public boolean isUnregisterSupported() {
+        return true;
+    }
+
+    @Override
     public void unregisterCommand(String name) {
         manager.deleteRootCommand(name);
     }
