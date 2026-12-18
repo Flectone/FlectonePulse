@@ -242,10 +242,13 @@ public class FileLoaderImpl implements FileLoader {
     }
 
     private Localization getDefaultLocalizationByLanguage(String language, Map<String, Localization> localizations) {
-        return localizations.getOrDefault(language, language.toLowerCase().contains("ru")
+        Localization exact = localizations.get(language);
+        if (exact != null) return exact;
+
+        Localization fallback = language.toLowerCase().contains("ru")
                 ? localizations.get(DefaultLocalization.RUSSIAN.getName())
-                : localizations.get(DefaultLocalization.ENGLISH.getName())
-        );
+                : localizations.get(DefaultLocalization.ENGLISH.getName());
+        return fallback == null ? null : fallback.withAddons(null);
     }
 
 }

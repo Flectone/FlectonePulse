@@ -414,11 +414,44 @@ public class AddonConfigRegistryImpl implements AddonConfigRegistry, AddonFilePr
 
         try {
             T value = yamlMapper.treeToValue(merged, type);
-            return value == null ? defaultValue : value;
+            if (value == null) return defaultValue;
+
+            JsonNode parsedNode = yamlMapper.valueToTree(value);
+            if (hasRestorableNulls(defaultNode, parsedNode, type)) {
+                ObjectNode repaired = deepMerge(defaultNode, parsedNode, type);
+                T repairedValue = yamlMapper.treeToValue(repaired, type);
+                return repairedValue == null ? defaultValue : repairedValue;
+            }
+
+            return value;
         } catch (Exception e) {
             fLogger.warning("Failed to deserialize addon config 'addons.%s' in %s, using defaults: %s", key, path, e.getMessage());
             return defaultValue;
         }
+    }
+
+    private boolean hasRestorableNulls(@NonNull ObjectNode defaults, @Nullable JsonNode parsed, @Nullable Class<?> type) {
+        if (!(parsed instanceof ObjectNode parsedObject)) return false;
+
+        Map<String, Class<?>> fieldTypes = type == null ? Map.of() : getFieldTypes(type);
+
+        for (Map.Entry<String, JsonNode> field : defaults.properties()) {
+            JsonNode defaultValue = field.getValue();
+            if (defaultValue == null || defaultValue.isNull()) continue;
+
+            String name = field.getKey();
+            JsonNode parsedValue = parsedObject.get(name);
+            if (parsedValue == null || parsedValue.isNull()) return true;
+
+            Class<?> fieldType = fieldTypes.get(name.toLowerCase(Locale.ROOT));
+            if (fieldType != null && Map.class.isAssignableFrom(fieldType)) continue;
+
+            if (defaultValue instanceof ObjectNode defaultChild && hasRestorableNulls(defaultChild, parsedValue, fieldType)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private ObjectNode toObjectNode(@NonNull Object value) {
