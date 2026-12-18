@@ -14,7 +14,6 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.platform.provider.MinecraftPacketProvider;
 import net.flectone.pulse.platform.sender.MinecraftPacketSender;
 import net.flectone.pulse.scheduler.TaskScheduler;
-import net.flectone.pulse.serializer.ComponentSerializer;
 import net.kyori.adventure.text.Component;
 
 @Singleton
@@ -24,7 +23,6 @@ public class MinecraftActionBarRender implements ActionBarRender {
     private final MinecraftPacketProvider packetProvider;
     private final MinecraftPacketSender packetSender;
     private final TaskScheduler taskScheduler;
-    private final ComponentSerializer componentSerializer;
 
     @Override
     public void render(FPlayer fPlayer, Component component) {
@@ -39,8 +37,8 @@ public class MinecraftActionBarRender implements ActionBarRender {
             packetSender.send(fPlayer, new WrapperPlayServerActionBar(component));
         } else if (packetProvider.getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_16)) {
             packetSender.send(fPlayer, new WrapperPlayServerChatMessage(new ChatMessage_v1_16(component, ChatTypes.GAME_INFO, fPlayer.uuid())));
-        } else { // PacketEvents issue https://github.com/retrooper/packetevents/issues/1241
-            packetSender.send(fPlayer, new WrapperPlayServerChatMessage(new ChatMessageLegacy(Component.text(componentSerializer.toLegacy(component)), ChatTypes.GAME_INFO)));
+        } else {
+            packetSender.send(fPlayer, new WrapperPlayServerChatMessage(new ChatMessageLegacy(component, ChatTypes.GAME_INFO)));
         }
 
         // cannot set stay ticks for action bar, so
