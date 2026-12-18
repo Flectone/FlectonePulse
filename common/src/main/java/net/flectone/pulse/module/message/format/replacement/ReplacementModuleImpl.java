@@ -173,12 +173,16 @@ public class ReplacementModuleImpl implements ReplacementModule {
                 case "skin" -> skinTag(messageContext, original);
                 case "item" -> itemTag(messageContext, original);
                 case "url" -> {
-                    if (values.size() < 2) yield originalTag(original);
+                    if (values.size() < 2) {
+                        yield original.isEmpty() ? originalTag(original) : urlTag(messageContext, original, original);
+                    }
 
                     yield urlTag(messageContext, values.get(1), original);
                 }
                 case "image" -> {
-                    if (values.size() < 2) yield originalTag(original);
+                    if (values.size() < 2) {
+                        yield original.isEmpty() ? originalTag(original) : imageTag(messageContext, original, original);
+                    }
 
                     yield imageTag(messageContext, values.get(1), original);
                 }
