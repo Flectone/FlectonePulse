@@ -188,7 +188,7 @@ format:
     everyone_tag: "here"
     destination:
       type: "TOAST"
-      icon: "minecraft:bell"
+      icon: "Deco_Scroll"
       subtext: ""
       style: "TASK"
     sound:
