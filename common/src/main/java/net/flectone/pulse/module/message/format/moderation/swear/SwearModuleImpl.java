@@ -19,6 +19,7 @@ import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.message.context.MessageContext;
+import net.flectone.pulse.model.event.message.context.StringMessageContext;
 import net.flectone.pulse.module.message.format.moderation.swear.listener.PulseSwearListener;
 import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.controller.ModuleController;
@@ -140,14 +141,18 @@ public class SwearModuleImpl implements SwearModule {
 
             Component component;
             if (permissionChecker.check(receiver, permission().see())) {
-                component = messagePipeline.build(MessageContext.builder()
-                        .module(this.name())
-                        .sender(sender)
-                        .receiver(receiver)
-                        .message(localization.formatSee())
-                        .flags(messageContext.flags())
-                        .flag(MessageFlag.PLAYER_MESSAGE, false)
-                        .tagResolvers(Placeholder.unparsed("swear", swear), Placeholder.parsed("symbols", symbols))
+                component = messagePipeline.build(StringMessageContext.builder()
+                        .base(MessageContext.builder()
+                                .module(this.name())
+                                .sender(sender)
+                                .receiver(receiver)
+                                .message(localization.formatSee())
+                                .flags(messageContext.flags())
+                                .flag(MessageFlag.PLAYER_MESSAGE, false)
+                                .tagResolvers(Placeholder.unparsed("swear", swear), Placeholder.parsed("symbols", symbols))
+                                .build()
+                        )
+                        .string(swear)
                         .build()
                 );
             } else {
