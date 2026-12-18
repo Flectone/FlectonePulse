@@ -37,6 +37,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class NameplateModuleImpl implements NameplateModule {
 
+    private static final MessageFlag[] NAMEPLATE_FLAGS = {
+            MessageFlag.MENTION_MODULE,
+            MessageFlag.INTERACTIVE_CHAT_COMPAT,
+            MessageFlag.QUESTIONANSWER_MODULE
+    };
+    private static final boolean[] NAMEPLATE_STATES = {false, false, false};
+
     private final Map<UUID, Long> lastRefreshTicks = new ConcurrentHashMap<>();
 
     private final FileFacade fileFacade;
@@ -132,9 +139,6 @@ public class NameplateModuleImpl implements NameplateModule {
         List<String> lines = localization(receiver).values().lines();
         headTextBuilder.maxCount(lines.size());
 
-        MessageFlag[] flags = {MessageFlag.MENTION_MODULE, MessageFlag.INTERACTIVE_CHAT_COMPAT, MessageFlag.QUESTIONANSWER_MODULE};
-        boolean[] states = {false, false, false};
-
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(lines.size() - i - 1);
             headTextRender.render(this.name(), holder, receiver, resolver -> messagePipeline.build(MessageContext.builder()
@@ -142,7 +146,7 @@ public class NameplateModuleImpl implements NameplateModule {
                     .sender(holder)
                     .receiver(resolver)
                     .message(line)
-                    .flags(flags, states)
+                    .flags(NAMEPLATE_FLAGS, NAMEPLATE_STATES)
                     .build()
             ), headTextBuilder.row(headText.row() + i).build(), holderCoordinates, holderWorld, groupCache);
         }
