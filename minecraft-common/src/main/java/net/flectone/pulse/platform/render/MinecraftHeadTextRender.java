@@ -107,9 +107,9 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                 }
 
                 boolean isSneaking = platformPlayerAdapter.isSneaking(holder);
-                boolean strictHolder = isCorrectHolder(holder);
                 String holderWorld = platformPlayerAdapter.getWorldName(holder);
                 FPlayer holderPlayer = fPlayerService.getFPlayer(holder);
+                boolean holderVanished = socialService.isVanished(holderPlayer);
 
                 viewerEntities.forEach((viewer, entities) -> {
                     PlatformPlayerAdapter.Coordinates viewerCoordinates = platformPlayerAdapter.getCoordinates(viewer);
@@ -124,7 +124,7 @@ public class MinecraftHeadTextRender implements HeadTextRender {
 
                     FPlayer viewerPlayer = fPlayerService.getFPlayer(viewer);
                     double distanceSquared = holderCoordinates.distanceSquared(viewerCoordinates);
-                    if (!hasExpired(entities, holderPlayer, viewerPlayer, holderWorld, distanceSquared, isSneaking, strictHolder, now)) return;
+                    if (!hasExpired(entities, holderPlayer, viewerPlayer, holderWorld, distanceSquared, isSneaking, holderVanished, now)) return;
 
                     List<HolderViewerEntity> expired = new ArrayList<>();
 
@@ -135,7 +135,7 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                         Set<Integer> fixedRows = new HashSet<>();
 
                         for (HolderViewerEntity entity : current) {
-                            if (isExpired(entity, holderPlayer, viewerPlayer, holderWorld, distanceSquared, isSneaking, strictHolder, now)) {
+                            if (isExpired(entity, holderPlayer, viewerPlayer, holderWorld, distanceSquared, isSneaking, holderVanished, now)) {
                                 expired.add(entity);
                             } else {
                                 surviving.add(entity);
@@ -516,10 +516,10 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                                @NonNull String holderWorld,
                                double distanceSquared,
                                boolean isSneaking,
-                               boolean strictHolder,
+                               boolean holderVanished,
                                long now) {
         for (HolderViewerEntity entity : entities) {
-            if (isExpired(entity, holder, viewer, holderWorld, distanceSquared, isSneaking, strictHolder, now)) {
+            if (isExpired(entity, holder, viewer, holderWorld, distanceSquared, isSneaking, holderVanished, now)) {
                 return true;
             }
         }
@@ -533,18 +533,17 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                               @NonNull String holderWorld,
                               double distanceSquared,
                               boolean isSneaking,
-                              boolean strictHolder,
+                              boolean holderVanished,
                               long now) {
         if (!entity.headText().visibleToSelf() && viewer.equals(holder)) return true;
         if (entity.headText().filterIgnores() && socialService.isIgnored(viewer, holder)) return true;
-        if (!socialService.canSeeVanished(holder, viewer)) return true;
+        if (!socialService.canSeeVanished(holder, viewer, holderVanished)) return true;
 
         double distance = entity.headText().distance();
         return distanceSquared > distance * distance
                 || entity.isEnd(now)
                 || isSneaking && entity.headText().hideWhenSneaking()
-                || !holderWorld.equals(entity.world())
-                || !strictHolder;
+                || !holderWorld.equals(entity.world());
     }
 
     private long groupKey(int row, int componentHash) {
