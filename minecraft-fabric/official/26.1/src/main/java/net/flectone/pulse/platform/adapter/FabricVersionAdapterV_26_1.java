@@ -33,6 +33,7 @@ import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -169,6 +170,11 @@ public class FabricVersionAdapterV_26_1 implements FabricVersionAdapter {
         if (effect == null) return null;
 
         return player.getEffect(BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect));
+    }
+
+    @Override
+    public double getAttackDamage(ServerPlayer player) {
+        return player.getAttributeValue(Attributes.ATTACK_DAMAGE);
     }
 
     @Override

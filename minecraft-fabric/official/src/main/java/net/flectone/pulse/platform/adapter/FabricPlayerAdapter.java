@@ -268,7 +268,7 @@ public class FabricPlayerAdapter implements PlatformPlayerAdapter {
                 player.getArmorValue(),
                 player.experienceLevel,
                 player.getFoodData().getFoodLevel(),
-                player.getMainHandItem().getDamageValue()
+                Math.round(fabricVersionAdapter.getAttackDamage(player) * 10.0) / 10.0
         );
     }
 

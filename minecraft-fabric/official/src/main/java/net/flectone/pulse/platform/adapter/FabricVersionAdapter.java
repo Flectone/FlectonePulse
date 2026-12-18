@@ -65,6 +65,8 @@ public interface FabricVersionAdapter {
 
     @Nullable MobEffectInstance getEffect(ServerPlayer player, int id);
 
+    double getAttackDamage(ServerPlayer player);
+
     @Nullable Component getCustomName(ItemStack itemStack);
 
     String getItemPath(ItemStack itemStack);

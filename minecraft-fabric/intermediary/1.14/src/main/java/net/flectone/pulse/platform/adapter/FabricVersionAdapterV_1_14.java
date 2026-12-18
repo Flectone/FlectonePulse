@@ -27,6 +27,8 @@ import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.monster.SharedMonsterAttributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.jspecify.annotations.Nullable;
@@ -166,6 +168,12 @@ public class FabricVersionAdapterV_1_14 implements FabricVersionAdapter {
         if (effect == null) return null;
 
         return player.getEffect(effect);
+    }
+
+    @Override
+    public double getAttackDamage(ServerPlayer player) {
+        AttributeInstance attribute = player.getAttribute(SharedMonsterAttributes.ATTACK_DAMAGE);
+        return attribute == null ? 0.0 : attribute.getValue();
     }
 
     @Override
