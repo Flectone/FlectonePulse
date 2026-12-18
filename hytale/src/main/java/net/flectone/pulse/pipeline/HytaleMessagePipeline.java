@@ -9,6 +9,7 @@ import net.flectone.pulse.constant.SettingText;
 import net.flectone.pulse.dispatcher.EventDispatcher;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
+import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.platform.adapter.PlatformPlayerAdapter;
 import net.flectone.pulse.serializer.ComponentSerializer;
@@ -17,6 +18,7 @@ import net.flectone.pulse.util.LazyInstance;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Map;
@@ -44,8 +46,8 @@ public class HytaleMessagePipeline extends MessagePipelineImpl {
     }
 
     @Override
-    public @NonNull Component build(MessageContext messageContext) {
-        Component component = super.build(messageContext);
+    public @NonNull Component build(@Nullable EventMetadata eventMetadata, MessageContext messageContext) {
+        Component component = super.build(eventMetadata, messageContext);
         if (Component.IS_NOT_EMPTY.test(component)) {
             return GlobalTranslator.render(component, getLocale(messageContext.receiver()));
         }
