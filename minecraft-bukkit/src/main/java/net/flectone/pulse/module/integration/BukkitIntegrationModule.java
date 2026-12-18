@@ -257,10 +257,13 @@ public class BukkitIntegrationModule extends MinecraftIntegrationModule {
     public boolean isVanished(FEntity sender) {
         Player player = Bukkit.getPlayer(sender.uuid());
         if (player == null) return false;
+        if (!player.hasMetadata("vanished")) return false;
 
-        return player.getMetadata("vanished")
-                .stream()
-                .anyMatch(MetadataValue::asBoolean);
+        for (MetadataValue value : player.getMetadata("vanished")) {
+            if (value.asBoolean()) return true;
+        }
+
+        return false;
     }
 
     @Override

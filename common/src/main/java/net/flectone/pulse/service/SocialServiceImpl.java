@@ -268,7 +268,7 @@ public class SocialServiceImpl implements SocialService {
 
     @Override
     public boolean isVanished(@NonNull FEntity fEntity) {
-        if (fEntity instanceof FPlayer fPlayer) {
+        if (fEntity instanceof FPlayer fPlayer && proxyRegistry.hasEnabledProxy()) {
             FileFacade fileFacadeInstance = fileFacade.get();
             if (fileFacadeInstance.integration().supervanish().enable()
                     && fileFacadeInstance.integration().supervanish().proxySync()
