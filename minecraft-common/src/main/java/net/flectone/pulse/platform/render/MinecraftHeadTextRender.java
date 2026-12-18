@@ -266,46 +266,24 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                     : existingMap;
 
             viewerEntities.compute(viewer.uuid(), (_, existingList) -> {
-                List<HolderViewerEntity> entities = existingList == null
-                        ? new ArrayList<>()
-                        : new ArrayList<>(existingList);
-
                 int targetRow = headText.row();
-                if (!headText.movable()) {
-                    for (int i = 0; i < entities.size(); i++) {
-                        HolderViewerEntity entity = entities.get(i);
+                if (!headText.movable() && existingList != null) {
+                    for (int i = 0; i < existingList.size(); i++) {
+                        HolderViewerEntity entity = existingList.get(i);
                         if (entity.moduleName() == moduleName && entity.row() == targetRow) {
                             int previousHash = entity.componentHash();
                             long groupKey = groupKey(targetRow, previousHash);
 
-                            if (groupCache != null) {
-                                Component grouped = groupCache.get(groupKey);
-                                if (grouped != null) {
-                                    int groupedHash = grouped.hashCode();
-                                    if (groupedHash == previousHash) {
-                                        return existingList;
-                                    }
-
-                                    entity = entity.toBuilder()
-                                            .headText(headText)
-                                            .coordinates(holderCoordinates)
-                                            .endTime(headText.calculateEndTime())
-                                            .componentHash(groupedHash)
-                                            .build();
-
-                                    entities.set(i, entity);
-                                    updateEntityComponent(holder.uuid(), viewer.uuid(), entity, grouped);
-                                    return List.copyOf(entities);
+                            Component message = groupCache != null ? groupCache.get(groupKey) : null;
+                            if (message == null) {
+                                message = component.apply(viewer);
+                                if (groupCache != null) {
+                                    groupCache.put(groupKey, message);
                                 }
                             }
 
-                            Component message = component.apply(viewer);
                             int componentHash = message.hashCode();
-                            if (groupCache != null) {
-                                groupCache.put(groupKey, message);
-                            }
-
-                            if (previousHash == componentHash){
+                            if (previousHash == componentHash) {
                                 return existingList;
                             }
 
@@ -316,12 +294,17 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                                     .componentHash(componentHash)
                                     .build();
 
-                            entities.set(i, entity);
+                            List<HolderViewerEntity> updated = new ArrayList<>(existingList);
+                            updated.set(i, entity);
                             updateEntityComponent(holder.uuid(), viewer.uuid(), entity, message);
-                            return List.copyOf(entities);
+                            return List.copyOf(updated);
                         }
                     }
                 }
+
+                List<HolderViewerEntity> entities = existingList == null
+                        ? new ArrayList<>()
+                        : new ArrayList<>(existingList);
 
                 long count = entities.stream()
                         .filter(entity -> entity.moduleName() == moduleName)
