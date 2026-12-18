@@ -41,7 +41,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.context.CommandContext;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -99,9 +98,9 @@ public class MuteModuleImpl implements MuteModule {
         String promptTime = commandModuleController.getPrompt(this, 2);
 
         Optional<Pair<Long, String>> optionalTime = commandContext.optional(promptTime + " " + promptReason);
-        Pair<Long, String> timeReasonPair = optionalTime.orElse(Pair.of(Duration.ofHours(1).toMillis(), null));
+        Pair<Long, String> timeReasonPair = optionalTime.orElse(Pair.of(DurationReasonParser.UNKNOWN_TIME, null));
 
-        long time = timeReasonPair.getLeft() == -1
+        long time = timeReasonPair.getLeft() == DurationReasonParser.UNKNOWN_TIME
                 ? durationReasonParser.parseTime(config().reasonTimes().getTime(timeReasonPair.getRight()))
                 : timeReasonPair.getLeft();
         if (!moderationService.isAllowedTime(fPlayer, time, config().timeLimits())) {
