@@ -117,7 +117,8 @@ public class HytaleHeadTextRender implements HeadTextRender {
                     List<HolderEntity> expired = new ArrayList<>();
 
                     activeBubbles.computeIfPresent(holder, (uuid, existing) -> {
-                        List<HolderEntity> alive = new ArrayList<>(existing.size());
+                        List<HolderEntity> surviving = new ArrayList<>(existing.size());
+                        Set<Integer> fixedRows = new HashSet<>();
 
                         boolean synced = false;
                         for (HolderEntity entity : existing) {
@@ -127,24 +128,45 @@ public class HytaleHeadTextRender implements HeadTextRender {
                                 if (needsPositionSync(entity, coordinates)) {
                                     entity = entity.withCoordinates(coordinates);
                                     syncPosition(entity, playerRef);
-                                    updateEntityPosition(entity, playerRef);
                                     synced = true;
                                 }
 
-                                alive.add(entity.withRow(alive.size()));
+                                surviving.add(entity);
+                                if (!entity.headText().movable()) {
+                                    fixedRows.add(entity.headText().row());
+                                }
                             }
                         }
 
+                        if (surviving.isEmpty()) return null;
+
                         if (expired.isEmpty()) {
                             if (synced) {
-                                return List.copyOf(alive);
+                                surviving.forEach(entity -> updateEntityPosition(entity, playerRef));
+                                return List.copyOf(surviving);
                             }
 
                             return existing;
                         }
 
-                        if (alive.isEmpty()) return null;
+                        int nextMovableRow = 0;
+                        List<HolderEntity> alive = new ArrayList<>(surviving.size());
+                        for (HolderEntity entity : surviving) {
+                            int row;
+                            if (!entity.headText().movable()) {
+                                row = entity.headText().row();
+                            } else {
+                                while (fixedRows.contains(nextMovableRow)) {
+                                    nextMovableRow++;
+                                }
 
+                                row = nextMovableRow++;
+                            }
+
+                            alive.add(entity.withRow(row));
+                        }
+
+                        alive.sort(Comparator.comparingInt(HolderEntity::row));
                         alive.forEach(entity -> updateEntityPosition(entity, playerRef));
 
                         return List.copyOf(alive);
@@ -255,13 +277,13 @@ public class HytaleHeadTextRender implements HeadTextRender {
                 List<HolderEntity> holderEntities = existing == null
                         ? new ArrayList<>()
                         : new ArrayList<>(existing);
+                holderEntities.removeIf(entity -> !entity.entityRef().isValid());
 
                 int targetRow = text.row();
                 if (!text.movable()) {
                     for (int i = 0; i < holderEntities.size(); i++) {
                         HolderEntity entity = holderEntities.get(i);
                         if (entity.moduleName() != moduleName || entity.row() != targetRow) continue;
-                        if (!entity.entityRef().isValid()) continue;
 
                         if (entity.componentHash() == componentHash) {
                             return existing;
@@ -284,7 +306,7 @@ public class HytaleHeadTextRender implements HeadTextRender {
                         .count();
                 if (count >= text.maxCount()) return existing;
 
-                targetRow = shiftEntitiesAndGetRow(targetRow, holderEntities);
+                targetRow = shiftEntitiesAndGetRow(targetRow, text.movable(), holderEntities);
 
                 long endTime = text.calculateEndTime();
                 Ref<EntityStore> entityStoreRef = spawn(world, storeRef, playerTransform, text, bubbleText, bubbleColor, endTime);
@@ -438,28 +460,39 @@ public class HytaleHeadTextRender implements HeadTextRender {
         return world.getEntityStore().getStore().addEntity(entityStoreHolder, AddReason.SPAWN);
     }
 
-    private int shiftEntitiesAndGetRow(int targetRow, @NonNull List<HolderEntity> entities) {
+    private int shiftEntitiesAndGetRow(int targetRow, boolean movable, @NonNull List<HolderEntity> entities) {
         if (entities.isEmpty()) return targetRow;
 
-        boolean shifting = false;
+        Set<Integer> fixedRows = new HashSet<>();
+        for (HolderEntity entity : entities) {
+            if (!entity.headText().movable()) {
+                fixedRows.add(entity.row());
+            }
+        }
+
+        if (movable) {
+            while (fixedRows.contains(targetRow)) {
+                targetRow++;
+            }
+        } else {
+            fixedRows.add(targetRow);
+        }
+
+        int nextRow = targetRow + 1;
         for (int i = 0; i < entities.size(); i++) {
             HolderEntity entity = entities.get(i);
+            if (!entity.headText().movable() || entity.row() < targetRow) continue;
 
-            if (!shifting) {
-                if (entity.row() < targetRow) {
-                    continue;
-                }
-
-                if (!entity.headText().movable()) {
-                    targetRow = entity.row() + 1;
-                    continue;
-                }
-
-                targetRow = entity.row();
-                shifting = true;
+            while (fixedRows.contains(nextRow)) {
+                nextRow++;
             }
 
-            entities.set(i, entity.withRow(entity.row() + 1));
+            if (entity.row() >= nextRow) {
+                nextRow = entity.row() + 1;
+                continue;
+            }
+
+            entities.set(i, entity.withRow(nextRow++));
         }
 
         return targetRow;

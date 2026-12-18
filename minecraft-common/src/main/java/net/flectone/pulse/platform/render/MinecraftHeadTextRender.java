@@ -331,26 +331,38 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                 }
 
                 if (!entities.isEmpty()) {
-                    boolean shifting = false;
+                    Set<Integer> fixedRows = new HashSet<>();
+                    for (HolderViewerEntity entity : entities) {
+                        if (!entity.headText().movable()) {
+                            fixedRows.add(entity.row());
+                        }
+                    }
+
+                    if (headText.movable()) {
+                        while (fixedRows.contains(targetRow)) {
+                            targetRow++;
+                        }
+                    } else {
+                        fixedRows.add(targetRow);
+                    }
+
+                    int nextRow = targetRow + 1;
                     for (int i = 0; i < entities.size(); i++) {
                         HolderViewerEntity entity = entities.get(i);
-                        if (!shifting) {
-                            if (entity.row() < targetRow) {
-                                continue;
-                            }
+                        if (!entity.headText().movable() || entity.row() < targetRow) continue;
 
-                            if (!entity.headText().movable()) {
-                                targetRow = entity.row() + 1;
-                                continue;
-                            }
+                        while (fixedRows.contains(nextRow)) {
+                            nextRow++;
+                        }
 
-                            targetRow = entity.row();
-                            shifting = true;
+                        if (entity.row() >= nextRow) {
+                            nextRow = entity.row() + 1;
+                            continue;
                         }
 
                         entities.set(i, entity.toBuilder()
                                 .coordinates(holderCoordinates)
-                                .row(entity.row() + 1)
+                                .row(nextRow++)
                                 .build()
                         );
                     }
@@ -562,7 +574,15 @@ public class MinecraftHeadTextRender implements HeadTextRender {
                 && clientVersion.isNewerThanOrEquals(ClientVersion.V_1_19_4)
                 ? EntityTypes.TEXT_DISPLAY
                 : EntityTypes.AREA_EFFECT_CLOUD;
-        Location spawnLocation = new Location(coordinates.x(), 0, coordinates.z(), coordinates.yaw(), coordinates.pitch());
+        HeadText.Modern.Billboard billboard = headText.modern().billboard();
+        boolean fixedBillboard = billboard == HeadText.Modern.Billboard.FIXED;
+        Location spawnLocation = new Location(
+                coordinates.x(),
+                coordinates.y(),
+                coordinates.z(),
+                fixedBillboard ? coordinates.yaw() : 0f,
+                fixedBillboard ? coordinates.pitch() : 0f
+        );
 
         // create entity
         packetSender.send(viewer, new WrapperPlayServerSpawnEntity(

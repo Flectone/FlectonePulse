@@ -130,9 +130,7 @@ public class NameplateModuleImpl implements NameplateModule {
                                  String holderWorld,
                                  Map<Long, Component> groupCache) {
         List<String> lines = localization(receiver).values().lines();
-        if (headText.maxCount() != lines.size()) {
-            headTextBuilder.maxCount(lines.size());
-        }
+        headTextBuilder.maxCount(lines.size());
 
         MessageFlag[] flags = {MessageFlag.MENTION_MODULE, MessageFlag.INTERACTIVE_CHAT_COMPAT, MessageFlag.QUESTIONANSWER_MODULE};
         boolean[] states = {false, false, false};
