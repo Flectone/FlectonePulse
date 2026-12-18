@@ -26,7 +26,7 @@ public class ComponentDecoratorImpl implements ComponentDecorator {
 
     @Override
     public Component hover(Component component, HoverEvent<?> hoverEvent, boolean ifAbsent) {
-        Component result = component.hoverEvent() == null
+        Component result = !ifAbsent || component.hoverEvent() == null
                 ? component.hoverEvent(hoverEvent)
                 : component;
 
