@@ -41,16 +41,11 @@ public class RedisProxy implements Proxy {
 
     @Override
     public boolean isEnable() {
-        DatabaseType database = fileFacade.config().database().type();
-        boolean serverDatabase = database == DatabaseType.MYSQL
-                || database == DatabaseType.MARIADB
-                || database == DatabaseType.POSTGRESQL;
-
         StatefulRedisPubSubConnection<byte[], byte[]> currentPubSub = this.pubSubConnection;
         StatefulRedisConnection<byte[], byte[]> currentPublish = this.publishConnection;
 
         return config().enable()
-                && serverDatabase
+                && isServerDatabase()
                 && currentPubSub != null && currentPubSub.isOpen()
                 && currentPublish != null && currentPublish.isOpen();
     }
@@ -58,6 +53,7 @@ public class RedisProxy implements Proxy {
     @Override
     public void onEnable() {
         onDisable();
+        if (!isServerDatabase()) return;
 
         RedisURI.Builder uriBuilder = RedisURI.builder()
                 .withHost(config().host())
@@ -142,5 +138,12 @@ public class RedisProxy implements Proxy {
         );
 
         return true;
+    }
+
+    private boolean isServerDatabase() {
+        DatabaseType database = fileFacade.config().database().type();
+        return database == DatabaseType.MYSQL
+                || database == DatabaseType.MARIADB
+                || database == DatabaseType.POSTGRESQL;
     }
 }
