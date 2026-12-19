@@ -71,24 +71,27 @@ public class DurationReasonParserImpl implements DurationReasonParser {
 
             try {
                 timeValue = Integer.parseInt(group.substring(0, group.length() - 1));
-            } catch (NumberFormatException _) {
-                timeValue = -1;
+                duration = switch (timeUnit) {
+                    case "d" -> duration.plusDays(timeValue);
+                    case "h" -> duration.plusHours(timeValue);
+                    case "m" -> duration.plusMinutes(timeValue);
+                    case "s" -> duration.plusSeconds(timeValue);
+                    default -> Duration.ZERO;
+                };
+            } catch (NumberFormatException | ArithmeticException _) {
+                return UNKNOWN_TIME;
             }
-
-            duration = switch (timeUnit) {
-                case "d" -> duration.plusDays(timeValue);
-                case "h" -> duration.plusHours(timeValue);
-                case "m" -> duration.plusMinutes(timeValue);
-                case "s" -> duration.plusSeconds(timeValue);
-                default -> Duration.ZERO;
-            };
 
             length += group.length();
         }
 
-        if (duration.isZero() || length != value.length()) return UNKNOWN_TIME;
+        if (duration.isZero() || duration.isNegative() || length != value.length()) return UNKNOWN_TIME;
 
-        return duration.toMillis();
+        try {
+            return duration.toMillis();
+        } catch (ArithmeticException _) {
+            return UNKNOWN_TIME;
+        }
     }
 
     @Override
