@@ -172,16 +172,28 @@ public class Minesweeper {
 
     private void placeMinesAvoiding(int safeRow, int safeColumn) {
         List<int[]> eligibleCells = new ArrayList<>(rows * columns);
+        List<int[]> neighborCells = new ArrayList<>(8);
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
+                if (row == safeRow && column == safeColumn) {
+                    continue;
+                }
+
                 boolean tooCloseToSafeCell = Math.abs(row - safeRow) <= 1 && Math.abs(column - safeColumn) <= 1;
-                if (!tooCloseToSafeCell) {
+                if (tooCloseToSafeCell) {
+                    neighborCells.add(new int[]{row, column});
+                } else {
                     eligibleCells.add(new int[]{row, column});
                 }
             }
         }
 
-        for (int i = 0; i < mineCount; i++) {
+        if (eligibleCells.size() < mineCount) {
+            eligibleCells.addAll(neighborCells);
+        }
+
+        int minesToPlace = Math.min(mineCount, eligibleCells.size());
+        for (int i = 0; i < minesToPlace; i++) {
             int swapIndex = i + random.nextInt(eligibleCells.size() - i);
             int[] temporary = eligibleCells.get(i);
             eligibleCells.set(i, eligibleCells.get(swapIndex));
