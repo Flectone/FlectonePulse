@@ -68,11 +68,6 @@ public class UrlFormatterImpl implements UrlFormatter {
             remainder = schemeParts[1];
         }
 
-        String[] userInfoParts = remainder.split("@", 2);
-        if (userInfoParts.length == 2) {
-            remainder = userInfoParts[1];
-        }
-
         String[] pathParts = remainder.split("/", 2);
         if (pathParts.length == 2) {
             remainder = pathParts[0];
@@ -86,6 +81,11 @@ public class UrlFormatterImpl implements UrlFormatter {
         String[] fragmentParts = remainder.split("#", 2);
         if (fragmentParts.length == 2) {
             remainder = fragmentParts[0];
+        }
+
+        String[] userInfoParts = remainder.split("@", 2);
+        if (userInfoParts.length == 2) {
+            remainder = userInfoParts[1];
         }
 
         String[] portParts = remainder.split(":", 2);
