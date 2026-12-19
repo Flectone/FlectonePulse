@@ -75,15 +75,15 @@ public class ColorConverterImpl implements ColorConverter {
             hex = stringBuilder.toString();
         }
 
-        int alpha = 0xFF;
-        int rgbPartLength = hex.length();
-
-        if (hex.length() == 8) {
-            alpha = Integer.parseInt(hex.substring(6, 8), 16);
-            rgbPartLength = 6;
-        }
-
         try {
+            int alpha = 0xFF;
+            int rgbPartLength = hex.length();
+
+            if (hex.length() == 8) {
+                alpha = Integer.parseInt(hex.substring(6, 8), 16);
+                rgbPartLength = 6;
+            }
+
             int r = Integer.parseInt(hex.substring(0, 2), 16);
             int g = Integer.parseInt(hex.substring(2, 4), 16);
             int b = Integer.parseInt(hex.substring(4, rgbPartLength), 16);
