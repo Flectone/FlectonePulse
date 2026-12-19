@@ -24,7 +24,7 @@ public interface ModerationSQL extends SQL {
     @SqlQuery("SELECT * FROM `fp_moderation` WHERE `valid` = true AND (`time` = -1 OR `time` > :currentTime) AND (:server IS NULL OR `server` IS NULL OR `server` = :server) AND `id` = :id")
     Optional<Moderation> findValidById(@Bind("currentTime") long currentTime, @Bind("server") String server, @Bind("id") int id);
 
-    @SqlQuery("SELECT `p`.`name` FROM `fp_moderation` `m` JOIN `fp_player` `p` ON `p`.`id` = `m`.`player` WHERE `m`.`type` = :type AND `m`.`valid` = true AND (`m`.`time` = -1 OR `m`.`time` > :currentTime) AND (:server IS NULL OR `m`.`server` IS NULL OR `m`.`server` = :server) AND NOT `player` = -1")
+    @SqlQuery("SELECT DISTINCT `p`.`name` FROM `fp_moderation` `m` JOIN `fp_player` `p` ON `p`.`id` = `m`.`player` WHERE `m`.`type` = :type AND `m`.`valid` = true AND (`m`.`time` = -1 OR `m`.`time` > :currentTime) AND (:server IS NULL OR `m`.`server` IS NULL OR `m`.`server` = :server) AND NOT `player` = -1")
     List<String> findValidPlayerNamesByType(@Bind("type") String type, @Bind("currentTime") long currentTime, @Bind("server") String server);
 
     @SqlQuery("SELECT COUNT(id) FROM `fp_moderation` WHERE `player` = :player AND `type` = :type AND (:server IS NULL OR `server` IS NULL OR `server` = :server)")
