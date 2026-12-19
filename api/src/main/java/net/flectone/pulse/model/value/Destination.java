@@ -232,7 +232,7 @@ public record Destination(
                 boolean enable = parseOrDefault(modernMap.get("enable"), DEFAULT_HEAD_TEXT.modern().enable(), Boolean::parseBoolean);
                 boolean hasShadow = parseOrDefault(modernMap.get("has_shadow"), DEFAULT_HEAD_TEXT.modern().hasShadow(), Boolean::parseBoolean);
                 boolean seeThrough = parseOrDefault(modernMap.get("see_through"), DEFAULT_HEAD_TEXT.modern().seeThrough(), Boolean::parseBoolean);
-                boolean disableSeeThroughWhenSneaking = parseOrDefault(modernMap.get("disable_see_through_when_sneaking"), DEFAULT_HEAD_TEXT.modern().enable(), Boolean::parseBoolean);
+                boolean disableSeeThroughWhenSneaking = parseOrDefault(modernMap.get("disable_see_through_when_sneaking"), DEFAULT_HEAD_TEXT.modern().disableSeeThroughWhenSneaking(), Boolean::parseBoolean);
                 String background = parseOrDefault(modernMap.get("background"), DEFAULT_HEAD_TEXT.modern().background(), String::valueOf);
                 int animationTime = parseOrDefault(modernMap.get("animation_time"), DEFAULT_HEAD_TEXT.modern().animationTime(), Integer::parseInt);
                 float offsetX = parseOrDefault(modernMap.get("offset_x"), DEFAULT_HEAD_TEXT.modern().offsetX(), Float::parseFloat);
@@ -282,7 +282,7 @@ public record Destination(
                 String subtext = parseOrDefault(map.get("subtext"), DEFAULT_SUBTEXT, string -> string);
                 Toast.Type style = parseOrDefault(map.get("style"), DEFAULT_TOAST.style(), Toast.Type::valueOf);
                 Toast toast = new Toast(icon, style);
-                yield toast.equals(DEFAULT_TOAST) ? EMPTY_TOAST : new Destination(Type.TOAST, toast, subtext);
+                yield toast.equals(DEFAULT_TOAST) && subtext.equals(DEFAULT_SUBTEXT) ? EMPTY_TOAST : new Destination(Type.TOAST, toast, subtext);
             }
             case TITLE, SUBTITLE, ACTION_BAR -> {
                 Object mapTimes = map.get("times");
@@ -295,7 +295,7 @@ public record Destination(
 
                 int fadeIn = parseOrDefault(timesMap.get("fade_in"), DEFAULT_TIMES.fadeInTicks(), Integer::parseInt);
                 int stay = parseOrDefault(timesMap.get("stay"), DEFAULT_TIMES.stayTicks(), Integer::parseInt);
-                int fadeOut = parseOrDefault(timesMap.get("fade_out"), DEFAULT_TIMES.fadeInTicks(), Integer::parseInt);
+                int fadeOut = parseOrDefault(timesMap.get("fade_out"), DEFAULT_TIMES.fadeOutTicks(), Integer::parseInt);
 
                 Times times = new Times(fadeIn, stay, fadeOut);
                 if (type == Type.ACTION_BAR) {
