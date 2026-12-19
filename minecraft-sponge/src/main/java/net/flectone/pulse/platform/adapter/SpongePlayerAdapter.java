@@ -36,6 +36,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.stats.Stat;
+import net.minecraft.stats.StatType;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -43,7 +46,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.spongepowered.api.data.Keys;
 
+import java.time.Instant;
 import java.util.*;
 
 @Singleton
@@ -399,7 +404,27 @@ public class SpongePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @Nullable PlayTime getPlayedTime(FPlayer fPlayer) {
-        return null;
+        ServerPlayer player = getPlayer(fPlayer.uuid());
+        if (player == null) return null;
+
+        org.spongepowered.api.entity.living.player.server.ServerPlayer spongePlayer = getSpongePlayer(player);
+        long first = spongePlayer.get(Keys.FIRST_DATE_JOINED).map(Instant::toEpochMilli).orElse(0L);
+        long last = spongePlayer.get(Keys.LAST_DATE_PLAYED).map(Instant::toEpochMilli).orElse(0L);
+        long playedMillis = getPlayedTimeMillis(player);
+
+        return new PlayTime(-1, fPlayer.id(), first, last, playedMillis, 1);
+    }
+
+    @SuppressWarnings("unchecked")
+    private long getPlayedTimeMillis(ServerPlayer player) {
+        for (Object key : BuiltInRegistries.CUSTOM_STAT) {
+            if ("minecraft:play_time".equals(String.valueOf(key))) {
+                Stat<?> stat = ((StatType<Object>) (StatType<?>) Stats.CUSTOM).get(key);
+                return player.getStats().getValue(stat) * 50L;
+            }
+        }
+
+        return 0L;
     }
 
     @Override

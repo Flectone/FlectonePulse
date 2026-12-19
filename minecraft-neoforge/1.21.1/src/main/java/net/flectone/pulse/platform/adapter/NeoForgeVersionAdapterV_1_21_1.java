@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
@@ -56,6 +57,11 @@ public class NeoForgeVersionAdapterV_1_21_1 implements NeoForgeVersionAdapter {
     @Override
     public @Nullable Component getCustomName(ItemStack itemStack) {
         return itemStack.get(DataComponents.CUSTOM_NAME);
+    }
+
+    @Override
+    public long getPlayedTime(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) * 50L;
     }
 
 }

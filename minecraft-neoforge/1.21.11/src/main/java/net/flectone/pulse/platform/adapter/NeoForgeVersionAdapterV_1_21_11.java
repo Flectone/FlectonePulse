@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.stats.Stats;
 
 import java.util.UUID;
 
@@ -35,6 +36,11 @@ public class NeoForgeVersionAdapterV_1_21_11 extends NeoForgeVersionAdapterV_1_2
     @Override
     public String getPath(ResourceKey<?> resourceKey) {
         return resourceKey.identifier().getPath();
+    }
+
+    @Override
+    public long getPlayedTime(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) * 50L;
     }
 
 }

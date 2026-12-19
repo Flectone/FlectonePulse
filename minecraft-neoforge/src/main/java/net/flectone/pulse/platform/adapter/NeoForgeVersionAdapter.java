@@ -32,6 +32,8 @@ public interface NeoForgeVersionAdapter {
 
     @Nullable Component getCustomName(ItemStack itemStack);
 
+    long getPlayedTime(ServerPlayer player);
+
     default CommandNode<CommandSourceStack> convertCommandNode(CommandNode<CommandSourceStack> node) {
         return node;
     }

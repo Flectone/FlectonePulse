@@ -67,6 +67,8 @@ public interface FabricVersionAdapter {
 
     double getAttackDamage(ServerPlayer player);
 
+    long getPlayedTime(ServerPlayer player);
+
     @Nullable Component getCustomName(ItemStack itemStack);
 
     String getItemPath(ItemStack itemStack);

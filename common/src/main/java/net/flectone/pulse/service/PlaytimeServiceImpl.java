@@ -60,10 +60,27 @@ public class PlaytimeServiceImpl implements PlaytimeService {
 
     @Override
     public void updateJoinSession(@NonNull FPlayer fPlayer) {
-        if (isPlaytimeTracking()) {
-            playtimeRepository.saveJoinSession(fPlayer);
-            playtimeRepository.invalidate(fPlayer.uuid());
+        updateJoinSession(fPlayer, false);
+    }
+
+    @Override
+    public void updateJoinSession(@NonNull FPlayer fPlayer, boolean isNewPlayer) {
+        if (!isPlaytimeTracking()) return;
+
+        if (isNewPlayer) {
+            PlayTime platformPlayTime = platformPlayerAdapter.getPlayedTime(fPlayer);
+            if (platformPlayTime != null && (platformPlayTime.first() > 0L || platformPlayTime.total() > 0L)) {
+                long now = System.currentTimeMillis();
+                long first = platformPlayTime.first() > 0L ? platformPlayTime.first() : now;
+                long total = Math.max(0L, platformPlayTime.total());
+                playtimeRepository.saveJoinSession(new PlayTime(-1, fPlayer.id(), first, now, total, 1));
+                playtimeRepository.invalidate(fPlayer.uuid());
+                return;
+            }
         }
+
+        playtimeRepository.saveJoinSession(fPlayer);
+        playtimeRepository.invalidate(fPlayer.uuid());
     }
 
     @Override

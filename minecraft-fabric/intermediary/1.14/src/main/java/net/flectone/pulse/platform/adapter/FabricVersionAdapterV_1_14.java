@@ -23,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -238,6 +239,11 @@ public class FabricVersionAdapterV_1_14 implements FabricVersionAdapter {
         if (proxyChannel == null) return;
 
         ServerPlayNetworking.send(player, proxyChannel, new FriendlyByteBuf(Unpooled.wrappedBuffer(data)));
+    }
+
+    @Override
+    public long getPlayedTime(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_ONE_MINUTE)) * 50L;
     }
 
 }

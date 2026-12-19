@@ -399,7 +399,10 @@ public class NeoForgePlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @Nullable PlayTime getPlayedTime(FPlayer fPlayer) {
-        return null;
+        ServerPlayer player = getPlayer(fPlayer.uuid());
+        if (player == null) return null;
+
+        return new PlayTime(-1, fPlayer.id(), 0L, 0L, neoForgeVersionAdapter.getPlayedTime(player), 1);
     }
 
     @Override

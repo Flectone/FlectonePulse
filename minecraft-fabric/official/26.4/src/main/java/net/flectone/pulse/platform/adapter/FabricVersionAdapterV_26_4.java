@@ -32,6 +32,7 @@ import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -259,6 +260,11 @@ public class FabricVersionAdapterV_26_4 implements FabricVersionAdapter {
         if (payloadType == null) return;
 
         ServerPlayNetworking.send(player, new ProxyPayload(payloadType, data));
+    }
+
+    @Override
+    public long getPlayedTime(ServerPlayer player) {
+        return player.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) * 50L;
     }
 
     public record ProxyPayload(

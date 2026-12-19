@@ -53,8 +53,9 @@ public class PulsePlayerLoadListener implements PulseListener {
         moderationService.invalidate(currentPlayerUUID);
 
         // check uuid and name
+        boolean isNewPlayer = fPlayer.isUnknown();
         boolean mismatchedName = !fPlayer.name().equalsIgnoreCase(currentPlayerName);
-        if (fPlayer.isUnknown() || mismatchedName) {
+        if (isNewPlayer || mismatchedName) {
             // invalidate real player uuid in cache
             fPlayerService.invalidate(currentPlayerUUID);
         }
@@ -102,7 +103,7 @@ public class PulsePlayerLoadListener implements PulseListener {
         if (event.reload()) {
             playtimeService.updateLastSession(fPlayer);
         } else {
-            playtimeService.updateJoinSession(fPlayer);
+            playtimeService.updateJoinSession(fPlayer, isNewPlayer);
         }
 
         // confirm player connection

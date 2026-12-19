@@ -57,6 +57,16 @@ public interface PlaytimeService {
     void updateJoinSession(@NonNull FPlayer fPlayer);
 
     /**
+     * Updates a player's join session when they connect to the server.
+     * When {@code isNewPlayer} is {@code true}, seeds initial playtime from the platform adapter if available.
+     * Only executes if playtime tracking is enabled.
+     *
+     * @param fPlayer the player whose join session is being updated
+     * @param isNewPlayer true if the player has just been added to the database
+     */
+    void updateJoinSession(@NonNull FPlayer fPlayer, boolean isNewPlayer);
+
+    /**
      * Updates a player's last seen timestamp when they disconnect from the server.
      * Saves the quit session and invalidates cached playtime data.
      * Only executes if playtime tracking is enabled.

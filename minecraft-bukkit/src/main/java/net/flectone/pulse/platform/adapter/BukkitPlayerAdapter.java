@@ -519,15 +519,33 @@ public class BukkitPlayerAdapter implements PlatformPlayerAdapter {
 
     @Override
     public @Nullable PlayTime getPlayedTime(FPlayer fPlayer) {
-        OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(fPlayer.uuid());
+        Player onlinePlayer = Bukkit.getPlayer(fPlayer.uuid());
+        OfflinePlayer offlinePlayer = onlinePlayer != null ? onlinePlayer : Bukkit.getOfflinePlayer(fPlayer.uuid());
 
         long playedMillis = 0L;
         try {
-            playedMillis = offlinePlayer.getStatistic(Statistic.PLAY_ONE_MINUTE) * 50L;
+            Statistic playStatistic = getPlayTimeStatistic();
+            if (playStatistic != null) {
+                playedMillis = (onlinePlayer != null
+                        ? onlinePlayer.getStatistic(playStatistic)
+                        : offlinePlayer.getStatistic(playStatistic)) * 50L;
+            }
         } catch (NoSuchMethodError | NoSuchFieldError | IllegalArgumentException _) {
         }
 
         return new PlayTime(-1, fPlayer.id(), offlinePlayer.getFirstPlayed(), offlinePlayer.getLastPlayed(), playedMillis, 1);
+    }
+
+    private @Nullable Statistic getPlayTimeStatistic() {
+        try {
+            return Statistic.PLAY_ONE_MINUTE;
+        } catch (NoSuchFieldError _) {
+            try {
+                return Statistic.valueOf("PLAY_ONE_TICK");
+            } catch (IllegalArgumentException _) {
+                return null;
+            }
+        }
     }
 
     @Override
