@@ -30,7 +30,11 @@ public class DumpValueConverter {
             case Types.TINYINT, Types.SMALLINT -> toNumber(value, column).intValue();
             case Types.INTEGER -> {
                 long longValue = toNumber(value, column).longValue();
-                yield longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE ? (int) longValue : longValue;
+                if (longValue >= Integer.MIN_VALUE && longValue <= Integer.MAX_VALUE) {
+                    yield (int) longValue;
+                }
+
+                yield longValue;
             }
             case Types.BIGINT -> toNumber(value, column).longValue();
             case Types.REAL, Types.FLOAT, Types.DOUBLE, Types.DECIMAL, Types.NUMERIC -> toNumber(value, column).doubleValue();
