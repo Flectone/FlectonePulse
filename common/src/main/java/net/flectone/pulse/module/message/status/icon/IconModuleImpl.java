@@ -11,7 +11,6 @@ import net.flectone.pulse.converter.IconConverter;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
-import net.flectone.pulse.module.ModuleSimple;
 import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.util.random.RandomGenerator;

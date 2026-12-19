@@ -2,7 +2,6 @@ package net.flectone.pulse.platform.adapter;
 
 import com.alessiodp.libby.logging.LogLevel;
 import com.hypixel.hytale.logger.HytaleLogger;
-import io.netty.util.internal.StringUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;

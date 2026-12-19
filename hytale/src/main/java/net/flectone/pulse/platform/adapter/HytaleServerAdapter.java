@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.google.inject.name.Named;
 import com.hypixel.hytale.common.plugin.PluginIdentifier;
 import com.hypixel.hytale.common.semver.SemverRange;
 import com.hypixel.hytale.common.util.java.ManifestUtil;
@@ -18,7 +17,6 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.constant.PlatformType;
-import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FEntity;
 import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.util.random.RandomGenerator;
@@ -27,7 +25,6 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.UUID;
 
@@ -36,8 +33,6 @@ import java.util.UUID;
 public class HytaleServerAdapter implements PlatformServerAdapter {
 
     private final RandomGenerator randomUtil;
-    private final @Named("projectPath") Path projectPath;
-    private final FLogger fLogger;
 
     @Override
     public void dispatchCommand(@NonNull String command) {

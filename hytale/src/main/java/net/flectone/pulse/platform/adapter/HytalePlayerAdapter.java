@@ -23,7 +23,6 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.server.core.util.TargetUtil;
 import io.netty.handler.codec.quic.QuicStreamChannel;
 import lombok.RequiredArgsConstructor;
 import net.flectone.pulse.file.FileFacade;
@@ -37,7 +36,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.object.PlayerHeadObjectContents;
 import org.apache.commons.lang3.Strings;
 import org.joml.Vector3d;
-import org.joml.Vector3i;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -458,32 +456,6 @@ public class HytalePlayerAdapter implements PlatformPlayerAdapter {
     @Override
     public @NonNull Set<UUID> findPlayersWhoCanSee(@NonNull UUID uuid, double x, double y, double z) {
         return nearbyService.get().getNearbyPlayers(uuid, Math.max(x, z));
-    }
-
-    private boolean hasLineOfSight(PlayerRef from, PlayerRef to, World world) {
-        Vector3d fromPos = from.getTransform().getPosition();
-        Vector3d toPos = to.getTransform().getPosition();
-
-        double dx = toPos.x() - fromPos.x();
-        double dy = toPos.y() - fromPos.y();
-        double dz = toPos.z() - fromPos.z();
-        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
-        if (distance <= 0) return true;
-
-        dx /= distance;
-        dy /= distance;
-        dz /= distance;
-
-        Vector3i targetBlock = TargetUtil.getTargetBlock(
-                world.getChunkStore(),
-                (blockId, _) -> blockId != 0,
-                fromPos.x(), fromPos.y(), fromPos.z(),
-                dx, dy, dz,
-                distance
-        );
-
-        return targetBlock == null;
     }
 
     @Override

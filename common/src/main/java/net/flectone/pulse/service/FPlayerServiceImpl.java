@@ -30,7 +30,6 @@ public class FPlayerServiceImpl implements FPlayerService {
     private final FileFacade fileFacade;
     private final PlatformPlayerAdapter platformPlayerAdapter;
     private final FPlayerRepository fPlayerRepository;
-    private final RandomGenerator randomUtil;
     private final EventDispatcher eventDispatcher;
     private final TaskScheduler taskScheduler;
     private final RandomGenerator randomGenerator;
@@ -282,7 +281,7 @@ public class FPlayerServiceImpl implements FPlayerService {
         List<FPlayer> fPlayers = getPlatformFPlayers();
         if (fPlayers.isEmpty()) return FPlayer.UNKNOWN;
 
-        int randomIndex = randomUtil.nextInt(0, fPlayers.size());
+        int randomIndex = randomGenerator.nextInt(0, fPlayers.size());
         return fPlayers.get(randomIndex);
     }
 

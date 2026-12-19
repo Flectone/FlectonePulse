@@ -7,7 +7,6 @@ import net.flectone.pulse.config.Integration;
 import net.flectone.pulse.config.Permission;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.file.FileFacade;
-import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.module.ModuleSimple;
 import su.plo.voice.api.server.PlasmoVoiceServer;
 
@@ -17,7 +16,6 @@ public class MinecraftPlasmoVoiceModule implements ModuleSimple {
 
     private final FileFacade fileFacade;
     private final MinecraftPlasmoVoiceIntegration plasmoVoiceIntegration;
-    private final FLogger fLogger;
 
     private boolean loaded;
 
