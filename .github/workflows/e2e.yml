@@ -1,0 +1,252 @@
+name: E2E Tests
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      shard:
+        description: 'E2E shard to execute'
+        type: choice
+        default: all
+        options:
+          - all
+          - paper-message
+          - paper-command
+          - paper-platform
+          - velocity-proxy
+          - cross-platform-paper-folia
+          - cross-platform-modded
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: 'Existing artifact containing built platform JARs (build/libs)'
+        type: string
+        default: FlectonePulse
+      shard:
+        description: 'E2E shard to execute'
+        type: string
+        default: all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Platform JARs
+    if: github.event_name != 'workflow_call'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup JDK & Gradle
+        uses: ./.github/actions/setup
+
+      - name: Build E2E platform JARs
+        run: |
+          ./gradlew \
+            :minecraft-bukkit:buildFinalJar \
+            :minecraft-fabric:buildFinalJar \
+            :minecraft-neoforge:buildFinalJar \
+            :minecraft-sponge:buildFinalJar \
+            --no-daemon
+
+      - name: Upload built JARs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: FlectonePulse
+          path: build/libs
+          if-no-files-found: error
+          retention-days: 3
+
+  plan:
+    name: Plan E2E Shards
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.select.outputs.shards }}
+      run-velocity: ${{ steps.select.outputs.run_velocity }}
+    steps:
+      - name: Select matrix shards
+        id: select
+        env:
+          REQUESTED_SHARD: ${{ inputs.shard || 'all' }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+
+          matrix_shards = [
+              {
+                  "name": "paper-message",
+                  "cache_key": "paper-1.21.4",
+                  "test_args": '--tests "net.flectone.pulse.e2e.module.message.*"',
+              },
+              {
+                  "name": "paper-command",
+                  "cache_key": "paper-1.21.4",
+                  "test_args": '--tests "net.flectone.pulse.e2e.module.command.*"',
+              },
+              {
+                  "name": "paper-platform",
+                  "cache_key": "paper-1.21.4",
+                  "test_args": (
+                      '--tests "net.flectone.pulse.e2e.platform.MultiLocaleE2ETest" '
+                      '--tests "net.flectone.pulse.e2e.platform.PersistenceAndRestartE2ETest" '
+                      '--tests "net.flectone.pulse.e2e.platform.ConcurrencyAndHotReloadStressE2ETest"'
+                  ),
+              },
+              {
+                  "name": "cross-platform-paper-folia",
+                  "cache_key": "cross-platform-folia-paper-1.16.5-26.4.1",
+                  "test_args": (
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.runsFlectonePulseCleanlyOnLiveFolia1214" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifies*"'
+                  ),
+              },
+              {
+                  "name": "cross-platform-modded",
+                  "cache_key": "cross-platform-fabric-neoforge-sponge",
+                  "test_args": (
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.runsFlectonePulseOnLiveFabric1214" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.runsFlectonePulseOnLiveNeoForge1214" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.runsFlectonePulseOnLiveSponge12110"'
+                  ),
+              },
+          ]
+
+          requested = os.environ.get("REQUESTED_SHARD", "all").strip() or "all"
+          valid_names = {s["name"] for s in matrix_shards} | {"all", "velocity-proxy"}
+          if requested not in valid_names:
+              raise SystemExit(f"Unknown E2E shard: {requested}")
+
+          selected = matrix_shards if requested == "all" else [s for s in matrix_shards if s["name"] == requested]
+          run_velocity = "true" if requested in ("all", "velocity-proxy") else "false"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"shards={json.dumps(selected)}\n")
+              out.write(f"run_velocity={run_velocity}\n")
+          EOF
+
+  e2e:
+    name: E2E (${{ matrix.name }})
+    needs: [build, plan]
+    if: >-
+      always() &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.shards) }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup JDK & Gradle
+        uses: ./.github/actions/setup
+
+      - name: Download built platform JARs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.artifact-name || 'FlectonePulse' }}
+          path: build/libs
+
+      - name: Cache DebugStick server downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.debugstick-cache/servers
+          key: debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-v1
+          restore-keys: |
+            debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-
+
+      - name: Run in-memory 1.8.8-26.4.1 protocol matrix
+        if: matrix.name == 'paper-message'
+        run: ./gradlew :e2e-tests:test --no-daemon
+
+      - name: Run E2E shard (${{ matrix.name }})
+        run: ./gradlew :e2e-tests:e2eTest ${{ matrix.test_args }} --no-daemon
+
+      - name: Upload E2E failure diagnostics (traces & reports)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e-diagnostics-${{ matrix.name }}
+          path: |
+            e2e-tests/build/debugstick-traces
+            e2e-tests/build/reports/tests/e2eTest
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-velocity:
+    name: E2E (velocity-proxy + MariaDB)
+    needs: [build, plan]
+    if: >-
+      always() &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.run-velocity == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: flectonepulse
+          MARIADB_DATABASE: flectonepulse
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup JDK & Gradle
+        uses: ./.github/actions/setup
+
+      - name: Download built platform JARs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.artifact-name || 'FlectonePulse' }}
+          path: build/libs
+
+      - name: Cache DebugStick server downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.debugstick-cache/servers
+          key: debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-v1
+          restore-keys: |
+            debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-
+
+      - name: Run Velocity proxy E2E against MariaDB 11
+        run: >-
+          ./gradlew :e2e-tests:e2eTest
+          --tests "net.flectone.pulse.e2e.platform.VelocityProxySyncE2ETest"
+          -Dflectonepulse.e2e.db.type=MARIADB
+          -Dflectonepulse.e2e.db.host=127.0.0.1
+          -Dflectonepulse.e2e.db.port=3306
+          -Dflectonepulse.e2e.db.name=flectonepulse
+          -Dflectonepulse.e2e.db.user=root
+          -Dflectonepulse.e2e.db.password=flectonepulse
+          --no-daemon
+
+      - name: Upload E2E failure diagnostics (traces & reports)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: e2e-diagnostics-velocity-proxy
+          path: |
+            e2e-tests/build/debugstick-traces
+            e2e-tests/build/reports/tests/e2eTest
+          if-no-files-found: ignore
+          retention-days: 7

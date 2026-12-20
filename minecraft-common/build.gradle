@@ -19,4 +19,11 @@ dependencies {
 
     // only for no compile errors
     compileOnly "io.netty:netty-buffer:4.2.22.Final"
+
+    testImplementation project(path: ":api", configuration: "runtimeElements")
+    testImplementation libraries.platform
+    testImplementation libraries.adventure
+    testImplementation "net.kyori:adventure-nbt:$adventure_api"
+    testImplementation "net.flectone:packeteventsmodern-api:$packeteventsmodern_version"
+    testImplementation "io.netty:netty-buffer:4.2.22.Final"
 }

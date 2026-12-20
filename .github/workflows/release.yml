@@ -1,0 +1,133 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      skip_e2e:
+        description: 'Emergency override: skip live E2E gate before publishing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Validate, Test & Build
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Validate release version & tag match
+        id: validate
+        run: |
+          VERSION=$(grep '^project_version' gradle.properties | cut -d= -f2 | tr -d ' \r')
+          echo "Resolved project_version: $VERSION"
+          if [[ -z "$VERSION" ]]; then
+            echo "::error::project_version is empty in gradle.properties"
+            exit 1
+          fi
+          if [[ "$VERSION" == *SNAPSHOT* ]]; then
+            echo "::error::Cannot publish a release with SNAPSHOT version ($VERSION). Remove -SNAPSHOT from gradle.properties first."
+            exit 1
+          fi
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "::error::Git tag '${GITHUB_REF_NAME}' does not match gradle.properties version 'v${VERSION}'."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup JDK & Gradle
+        uses: ./.github/actions/setup
+
+      - name: Run unit tests
+        run: ./gradlew test -x :e2e-tests:test --continue --no-daemon
+
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unit-test-reports
+          path: '**/build/reports/tests/test'
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Build all platform JARs
+        run: |
+          ./gradlew \
+            :minecraft-bukkit:buildFinalJar \
+            :minecraft-fabric:buildFinalJar \
+            :minecraft-neoforge:buildFinalJar \
+            :minecraft-sponge:buildFinalJar \
+            :hytale:buildFinalJar \
+            --no-daemon
+
+      - name: Upload built JARs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: FlectonePulse
+          path: build/libs
+          if-no-files-found: error
+          retention-days: 30
+
+  e2e:
+    name: Live E2E Gate
+    needs: build
+    if: inputs.skip_e2e != true
+    uses: ./.github/workflows/e2e.yml
+    with:
+      artifact-name: FlectonePulse
+      shard: all
+
+  publish-maven:
+    name: Publish Release to Maven Central
+    needs: [build, e2e]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.e2e.result == 'success' || needs.e2e.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup JDK & Gradle
+        uses: ./.github/actions/setup
+
+      - name: Publish Release to Maven Central
+        run: ./gradlew :api:publishToMavenCentral --no-daemon
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+
+  github-release:
+    name: Create GitHub Release
+    needs: [build, publish-maven]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all built JARs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: FlectonePulse
+          path: build/libs
+
+      - name: Create release and attach JARs
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+        with:
+          tag_name: v${{ needs.build.outputs.version }}
+          name: v${{ needs.build.outputs.version }}
+          files: build/libs/**/*.jar
+          generate_release_notes: true

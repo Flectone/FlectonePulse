@@ -10,6 +10,12 @@ dependencies {
     compileOnly "eu.mikart.adventure:adventure-platform-hytale:$adventure_platform_hytale_version"
     compileOnly "com.hypixel.hytale:Server:$hytale_server_version"
     compileOnly "at.helpch:placeholderapi-hytale:$placeholderapi_hytale_version"
+
+    testImplementation project(path: ":api", configuration: "runtimeElements")
+    testImplementation libraries.platform
+    testImplementation libraries.adventure
+    testImplementation "eu.mikart.adventure:adventure-platform-hytale:$adventure_platform_hytale_version"
+    testImplementation "com.hypixel.hytale:Server:$hytale_server_version"
 }
 
 shadowJar {

@@ -191,6 +191,18 @@ subprojects {
 
         compileOnlyApi "org.projectlombok:lombok:$lombok_version"
         annotationProcessor "org.projectlombok:lombok:$lombok_version"
+
+        testImplementation platform("org.junit:junit-bom:$junit_version")
+        testImplementation "org.junit.jupiter:junit-jupiter"
+        testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+        testImplementation "org.mockito:mockito-core:$mockito_version"
+        testImplementation "org.mockito:mockito-junit-jupiter:$mockito_version"
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        jvmArgs("-XX:+EnableDynamicAgentLoading")
+        systemProperty("net.bytebuddy.experimental", "true")
     }
 
     downgradeJar {

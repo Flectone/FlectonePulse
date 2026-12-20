@@ -9,4 +9,12 @@ dependencies {
     compileOnly libraries.adventure
     compileOnly libraries.database
     compileOnly libraries.integrations
+
+    testImplementation project(path: ":api", configuration: "runtimeElements")
+    testImplementation "org.apache.logging.log4j:log4j-core:$apache_logging_log4j_version"
+    testImplementation libraries.platform
+    testImplementation libraries.adventure
+    testImplementation libraries.database
+    testImplementation "com.h2database:h2:$h2_version"
+    testImplementation libraries.integrations
 }

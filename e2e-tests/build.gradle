@@ -1,0 +1,102 @@
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven {
+        name = "CentralPortalSnapshots"
+        url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+        mavenContent {
+            snapshotsOnly()
+        }
+    }
+}
+
+dependencies {
+    testImplementation project(path: ":api", configuration: "runtimeElements")
+    testImplementation project(":common")
+    testImplementation project(":minecraft-common")
+    testImplementation libraries.platform
+    testImplementation libraries.adventure
+    testImplementation "net.kyori:adventure-nbt:$adventure_api"
+    testImplementation "net.flectone.debugstick:debugstick-junit:$debugstick_version"
+    testImplementation platform("org.junit:junit-bom:$junit_version")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testImplementation "org.mockito:mockito-core:$mockito_version"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+    testRuntimeOnly "org.slf4j:slf4j-simple:$slf4j_version"
+}
+
+tasks.named("test") {
+    useJUnitPlatform {
+        excludeTags "e2e"
+    }
+}
+
+tasks.register("e2eTest", Test) {
+    description = "Runs live FlectonePulse end-to-end tests across Paper, Folia, Velocity, Fabric, and NeoForge using DebugStick."
+    group = "verification"
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    def bukkitJar = rootProject.layout.buildDirectory.file("libs/FlectonePulse-Bukkit-${project_version}.jar").get().asFile
+    def fabricJar = rootProject.layout.buildDirectory.file("libs/FlectonePulse-Fabric-${project_version}.jar").get().asFile
+    def neoforgeJar = rootProject.layout.buildDirectory.file("libs/FlectonePulse-NeoForge-${project_version}.jar").get().asFile
+    def spongeJar = rootProject.layout.buildDirectory.file("libs/FlectonePulse-Sponge-${project_version}.jar").get().asFile
+
+    def taskArgs = gradle.startParameter.taskRequests.collectMany { it.args }
+    def testFilters = []
+    for (int i = 0; i < taskArgs.size(); i++) {
+        if (taskArgs[i] == "--tests" && i + 1 < taskArgs.size()) {
+            testFilters.add(taskArgs[i + 1])
+        } else if (taskArgs[i].startsWith("--tests=")) {
+            testFilters.add(taskArgs[i].substring("--tests=".length()))
+        }
+    }
+
+    def hasTestFilter = !testFilters.isEmpty()
+    def wantsAllCrossPlatform = testFilters.any { filter ->
+        def lower = filter.toLowerCase(Locale.ROOT)
+        def mentionsCrossPlatform = lower.contains("crossplatform")
+        def specifiesSingleMethod = filter.contains("CrossPlatformE2ETest.")
+                || (mentionsCrossPlatform && (lower.contains("paper") || lower.contains("folia") || lower.contains("fabric") || lower.contains("neoforge") || lower.contains("sponge")))
+        return mentionsCrossPlatform && !specifiesSingleMethod
+    }
+    def wantsAllPlatforms = !hasTestFilter || wantsAllCrossPlatform || project.hasProperty("withModdedJars")
+    def wantsFabric = wantsAllPlatforms || testFilters.any { it.toLowerCase(Locale.ROOT).contains("fabric") }
+    def wantsNeoForge = wantsAllPlatforms || testFilters.any { it.toLowerCase(Locale.ROOT).contains("neoforge") }
+    def wantsSponge = wantsAllPlatforms || testFilters.any { it.toLowerCase(Locale.ROOT).contains("sponge") }
+
+    if (!bukkitJar.exists() || project.hasProperty("rebuildPlugin")) {
+        dependsOn(":minecraft-bukkit:buildFinalJar")
+    }
+    if (wantsFabric && (!fabricJar.exists() || project.hasProperty("rebuildPlugin"))) {
+        dependsOn(":minecraft-fabric:buildFinalJar")
+    }
+    if (wantsNeoForge && (!neoforgeJar.exists() || project.hasProperty("rebuildPlugin"))) {
+        dependsOn(":minecraft-neoforge:buildFinalJar")
+    }
+    if (wantsSponge && (!spongeJar.exists() || project.hasProperty("rebuildPlugin"))) {
+        dependsOn(":minecraft-sponge:buildFinalJar")
+    }
+
+    systemProperty("flectonepulse.bukkit.jar", bukkitJar.absolutePath)
+    systemProperty("flectonepulse.fabric.jar", fabricJar.absolutePath)
+    systemProperty("flectonepulse.neoforge.jar", neoforgeJar.absolutePath)
+    systemProperty("flectonepulse.sponge.jar", spongeJar.absolutePath)
+
+    ["type", "host", "port", "name", "user", "password"].each { key ->
+        def prop = "flectonepulse.e2e.db.${key}"
+        if (System.getProperty(prop) != null) {
+            systemProperty(prop, System.getProperty(prop))
+        }
+    }
+
+    useJUnitPlatform {
+        includeTags "e2e"
+    }
+
+    testLogging {
+        events "passed", "skipped", "failed"
+        showStandardStreams = true
+        exceptionFormat = "full"
+    }
+}
