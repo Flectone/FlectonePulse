@@ -18,6 +18,7 @@ import net.flectone.pulse.platform.registry.ProxyRegistry;
 import net.flectone.pulse.platform.sender.ProxySender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.*;
+import spark.utils.StringUtils;
 
 import java.util.UUID;
 
@@ -44,6 +45,12 @@ public class PulsePlayerLoadListener implements PulseListener {
 
         UUID currentPlayerUUID = fPlayer.uuid();
         String currentPlayerName = platformPlayerAdapter.getName(currentPlayerUUID);
+
+        // player may have disconnected
+        if (StringUtils.isBlank(currentPlayerName)) {
+            return event.withCancelled(true);
+        }
+
         String currentPlayerIp = platformPlayerAdapter.getIp(currentPlayerUUID);
 
         // clear any stale server-switch state from a previous switch away from this server

@@ -43,6 +43,7 @@ public class FPlayerDAO implements BaseDAO<FPlayerSQL> {
 
     public FPlayer insertOrUpdate(@NonNull UUID uuid, @NonNull String name, @Nullable String ip, boolean online) {
         if (database.isClosed()) return FPlayer.UNKNOWN;
+        if (StringUtils.isBlank(name)) return FPlayer.UNKNOWN;
 
         try {
             return insertOrUpdateInTransaction(uuid, name, ip, online);
