@@ -18,6 +18,7 @@ import net.flectone.pulse.platform.registry.ProxyRegistry;
 import net.flectone.pulse.platform.sender.ProxySender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.*;
+import spark.utils.StringUtils;
 
 import java.util.UUID;
 
@@ -45,8 +46,8 @@ public class PulsePlayerLoadListener implements PulseListener {
         UUID currentPlayerUUID = fPlayer.uuid();
         String currentPlayerName = platformPlayerAdapter.getName(currentPlayerUUID);
 
-        // The player may have disconnected before the async join task ran.
-        if (currentPlayerName.isBlank()) {
+        // player may have disconnected
+        if (StringUtils.isBlank(currentPlayerName)) {
             return event.withCancelled(true);
         }
 
