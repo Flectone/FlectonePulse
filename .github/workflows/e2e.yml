@@ -196,7 +196,7 @@ jobs:
     timeout-minutes: 20
     services:
       mariadb:
-        image: mariadb:11
+        image: mariadb:13@sha256:396c449ce655b679f6abca2ecbcf7c2dfe1df233b3f22d83f2db17d5fcd1006c
         env:
           MARIADB_ROOT_PASSWORD: flectonepulse
           MARIADB_DATABASE: flectonepulse
