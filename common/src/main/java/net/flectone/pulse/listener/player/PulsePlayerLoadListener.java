@@ -44,6 +44,12 @@ public class PulsePlayerLoadListener implements PulseListener {
 
         UUID currentPlayerUUID = fPlayer.uuid();
         String currentPlayerName = platformPlayerAdapter.getName(currentPlayerUUID);
+
+        // The player may have disconnected before the async join task ran.
+        if (currentPlayerName.isBlank()) {
+            return event.withCancelled(true);
+        }
+
         String currentPlayerIp = platformPlayerAdapter.getIp(currentPlayerUUID);
 
         // clear any stale server-switch state from a previous switch away from this server
