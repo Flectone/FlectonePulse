@@ -18,7 +18,7 @@ import net.flectone.pulse.platform.registry.ProxyRegistry;
 import net.flectone.pulse.platform.sender.ProxySender;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.*;
-import spark.utils.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.UUID;
 
