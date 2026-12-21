@@ -1,6 +1,7 @@
 package net.flectone.pulse.module.integration.yandex;
 
 import com.alessiodp.libby.Library;
+import com.alessiodp.libby.relocation.Relocation;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,11 @@ public class YandexModuleImpl implements YandexModule {
                 .version(BuildConfig.YANDEXSDK_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
+                .relocate(Relocation.builder()
+                        .pattern("com{}fasterxml{}jackson")
+                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".yandex.jackson")
+                        .build()
+                )
                 .build()
         );
     }

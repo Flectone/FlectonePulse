@@ -1,6 +1,7 @@
 package net.flectone.pulse.module.integration.telegram;
 
 import com.alessiodp.libby.Library;
+import com.alessiodp.libby.relocation.Relocation;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
@@ -77,12 +78,24 @@ public class TelegramModuleImpl implements TelegramModule {
     }
 
     private void loadLibraries(LibraryResolver libraryResolver) {
+        Relocation fasterxmlRelocation = Relocation.builder()
+                .pattern("com{}fasterxml{}jackson")
+                .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".telegram.jackson")
+                .build();
+
+        Relocation toolsJacksonRelocation = Relocation.builder()
+                .pattern("tools{}jackson")
+                .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".telegram.jackson")
+                .build();
+
         libraryResolver.loadLibrary(Library.builder()
                 .groupId("org{}telegram")
                 .artifactId("telegrambots-longpolling")
                 .version(BuildConfig.TELEGRAMBOTS_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
+                .relocate(fasterxmlRelocation)
+                .relocate(toolsJacksonRelocation)
                 .build()
         );
 
@@ -92,6 +105,8 @@ public class TelegramModuleImpl implements TelegramModule {
                 .version(BuildConfig.TELEGRAMBOTS_VERSION)
                 .repository(BuildConfig.MAVEN_REPOSITORY)
                 .resolveTransitiveDependencies(true)
+                .relocate(fasterxmlRelocation)
+                .relocate(toolsJacksonRelocation)
                 .build()
         );
     }
