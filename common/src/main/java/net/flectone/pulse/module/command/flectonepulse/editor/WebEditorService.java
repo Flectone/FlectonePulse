@@ -82,17 +82,12 @@ public class WebEditorService {
             payload.set("bundle", buildRedactedBundle());
 
             byte[] compressed = gzip(jsonMapper.writeValueAsBytes(payload));
-            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                    .uri(URI.create(resolveApiBaseUrl() + "/sessions"))
-                    .header("Content-Type", "application/json")
+            HttpRequest request = newRequestBuilder(URI.create(resolveApiBaseUrl() + "/sessions"))
                     .header("Content-Encoding", "gzip")
-                    .header("User-Agent", WebUtil.USER_AGENT)
-                    .timeout(WebUtil.REQUEST_TIMEOUT)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(compressed));
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(compressed))
+                    .build();
 
-            attachAuthHeader(requestBuilder);
-
-            HttpResponse<String> response = httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             JsonNode body = parseJsonSafe(response.body());
 
             if (response.statusCode() == 201 || response.statusCode() == 200) {
@@ -129,16 +124,11 @@ public class WebEditorService {
             ObjectNode payload = jsonMapper.createObjectNode();
             payload.put("serverUuid", platformServerAdapter.getServerUUID());
 
-            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                    .uri(URI.create(resolveApiBaseUrl() + "/apply/" + encodedCode))
-                    .header("Content-Type", "application/json")
-                    .header("User-Agent", WebUtil.USER_AGENT)
-                    .timeout(WebUtil.REQUEST_TIMEOUT)
-                    .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(payload)));
+            HttpRequest request = newRequestBuilder(URI.create(resolveApiBaseUrl() + "/apply/" + encodedCode))
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonMapper.writeValueAsString(payload)))
+                    .build();
 
-            attachAuthHeader(requestBuilder);
-
-            HttpResponse<String> response = httpClient.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             JsonNode body = parseJsonSafe(response.body());
 
             if (response.statusCode() == 200) {
@@ -571,6 +561,22 @@ public class WebEditorService {
         }
 
         return base + API_PATH_PREFIX;
+    }
+
+    private HttpRequest.Builder newRequestBuilder(URI uri) {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(uri)
+                .header("Content-Type", "application/json")
+                .header("User-Agent", WebUtil.USER_AGENT)
+                .timeout(WebUtil.REQUEST_TIMEOUT);
+
+        if ("http".equalsIgnoreCase(uri.getScheme())) {
+            builder.version(HttpClient.Version.HTTP_1_1);
+        }
+
+        attachAuthHeader(builder);
+
+        return builder;
     }
 
     private void attachAuthHeader(HttpRequest.Builder builder) {
