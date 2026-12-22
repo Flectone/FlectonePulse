@@ -61,21 +61,21 @@ class VelocityProxySyncE2ETest {
                 .enableBridge(true)
                 .build();
 
-        ServerSpec lobbySpec = ServerSpec.builder()
+        ServerSpec lobbySpec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(version)
                 .workingDirectory(lobbyDir)
                 .plugin(flectonePulseJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
-        ServerSpec survivalSpec = ServerSpec.builder()
+        ServerSpec survivalSpec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(version)
                 .workingDirectory(survivalDir)
                 .plugin(flectonePulseJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         Map<String, ServerSpec> backends = new LinkedHashMap<>();
         backends.put("lobby", lobbySpec);
@@ -83,6 +83,7 @@ class VelocityProxySyncE2ETest {
 
         this.debugStick = DebugStick.create();
         this.cluster = debugStick.startVelocityCluster(proxySpec, backends, VelocityServerCluster.ForwardingMode.MODERN);
+        FlectonePulseTestSupport.cacheDownloadedLibraries(lobbyDir, Platform.PAPER);
 
         configureVelocityBackend(cluster.backend("lobby"), lobbyDir, "lobby", sharedDbBase);
         configureVelocityBackend(cluster.backend("survival"), survivalDir, "survival", sharedDbBase);

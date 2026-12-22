@@ -43,7 +43,8 @@ class PersistenceAndRestartE2ETest {
         try (DebugStick debugStick = DebugStick.create()) {
             // when
             // session 1 creates persistent player states across 6 subsystems and shuts down
-            try (TestServer server = debugStick.startServer(spec)) {
+            try (TestServer server = debugStick.startServer(FlectonePulseTestSupport.withSeededLibraries(spec))) {
+                FlectonePulseTestSupport.cacheDownloadedLibraries(persistentServerDir, Platform.PAPER);
                 MinecraftClient alice = (MinecraftClient) server.connectClient("PersAlice");
                 MinecraftClient bob = (MinecraftClient) server.connectClient("PersBob");
                 MinecraftClient muted = (MinecraftClient) server.connectClient("PersMuted");

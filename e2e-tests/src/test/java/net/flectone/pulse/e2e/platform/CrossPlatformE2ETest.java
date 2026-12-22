@@ -21,6 +21,7 @@ import net.flectone.pulse.e2e.FlectonePulseTestSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @Tag("e2e")
 @DisplayName("Cross-platform and multi-version live servers")
@@ -28,17 +29,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should run cleanly on live Folia 1.21.4 with regionized chat, TextDisplay bubbles, and mute")
-    void runsFlectonePulseCleanlyOnLiveFolia1214() {
+    void runsFlectonePulseCleanlyOnLiveFolia1214(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.FOLIA)
                 .version(MinecraftVersion.of(ServerVersion.V_1_21_4))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             MinecraftClient alice = (MinecraftClient) server.connectClient("FoliaAlice");
             MinecraftClient bob = (MinecraftClient) server.connectClient("FoliaBob");
@@ -97,17 +100,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should open native SHOW_DIALOG for /chatsetting on live Paper 1.21.11")
-    void verifiesPaper12111NativeDialogApiForChatSetting() {
+    void verifiesPaper12111NativeDialogApiForChatSetting(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(MinecraftVersion.of(ServerVersion.V_1_21_11))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             MinecraftClient alice = (MinecraftClient) server.connectClient("DlgAlice");
             MinecraftClient bob = (MinecraftClient) server.connectClient("DlgBob");
@@ -136,17 +141,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should support modern 26.4.1 protocol and native Dialog API on live Paper 26.4.1")
-    void verifiesModernPaper2641ProtocolAndDialogApi() {
+    void verifiesModernPaper2641ProtocolAndDialogApi(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(MinecraftVersion.of(ServerVersion.V_26_4_1))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             MinecraftClient alice = (MinecraftClient) server.connectClient("Mod264Alice");
             MinecraftClient bob = (MinecraftClient) server.connectClient("Mod264Bob");
@@ -174,17 +181,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should support pre-DataComponents protocol and chest GUI on live Paper 1.20.4")
-    void verifiesPaper1204PreDataComponentsProtocol() {
+    void verifiesPaper1204PreDataComponentsProtocol(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(MinecraftVersion.of(ServerVersion.V_1_20_4))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             MinecraftClient alice = (MinecraftClient) server.connectClient("Legacy204Alice");
             MinecraftClient bob = (MinecraftClient) server.connectClient("Legacy204Bob");
@@ -215,17 +224,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should support legacy PLAYER_INFO tab and non-TextDisplay bubbles on live Paper 1.19.2")
-    void verifiesLegacyPaper1192ProtocolArmorStandBubblesAndLegacyTab() {
+    void verifiesLegacyPaper1192ProtocolArmorStandBubblesAndLegacyTab(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(MinecraftVersion.of(ServerVersion.V_1_19_2))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             // Paper 1.19.2's bundled ASM 9.2 logs startup scan notices on Java 21+ class files;
             // mark right after boot so we strictly assert ZERO runtime errors during gameplay.
@@ -279,17 +290,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should support legacy 1.16.5 protocol with Paper.IgnoreJavaVersion on live Paper 1.16.5")
-    void verifiesLegacyPaper1165ProtocolWithIgnoreJavaVersion() {
+    void verifiesLegacyPaper1165ProtocolWithIgnoreJavaVersion(@TempDir Path workDir) {
         Path pluginJar = FlectonePulseTestSupport.resolvePluginJar();
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.PAPER)
                 .version(MinecraftVersion.of(ServerVersion.V_1_16_5))
+                .workingDirectory(workDir)
                 .plugin(pluginJar)
                 .enableBridge(true)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             int runtimeErrorMark = server.logWatcher().markErrors();
 
@@ -339,17 +352,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should run cleanly on live Fabric 1.21.4 with chat, /tell, TabList, and console broadcast")
-    void runsFlectonePulseOnLiveFabric1214() {
+    void runsFlectonePulseOnLiveFabric1214(@TempDir Path workDir) {
         Path fabricJar = FlectonePulseTestSupport.resolveJarProperty(FlectonePulseTestSupport.FABRIC_PLUGIN_PROPERTY);
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.FABRIC)
                 .version(MinecraftVersion.of(ServerVersion.V_1_21_4))
+                .workingDirectory(workDir)
                 .plugin(fabricJar)
                 .enableBridge(false)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             ServerStatus status = server.pingStatus();
             assertFalse(status.descriptionPlain().isBlank(), "Fabric server status ping should return MOTD");
@@ -386,17 +401,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should run cleanly on live NeoForge 1.21.4 with chat, /tell, TabList, and console broadcast")
-    void runsFlectonePulseOnLiveNeoForge1214() {
+    void runsFlectonePulseOnLiveNeoForge1214(@TempDir Path workDir) {
         Path neoforgeJar = FlectonePulseTestSupport.resolveJarProperty(FlectonePulseTestSupport.NEOFORGE_PLUGIN_PROPERTY);
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.NEOFORGE)
                 .version(MinecraftVersion.of(ServerVersion.V_1_21_4))
+                .workingDirectory(workDir)
                 .plugin(neoforgeJar)
                 .enableBridge(false)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             ServerStatus status = server.pingStatus();
             assertFalse(status.descriptionPlain().isBlank(), "NeoForge server status ping should return MOTD");
@@ -432,17 +449,19 @@ class CrossPlatformE2ETest {
 
     @Test
     @DisplayName("should run cleanly on live Sponge 1.21.10 with chat, /tell, TabList, and console broadcast")
-    void runsFlectonePulseOnLiveSponge12110() {
+    void runsFlectonePulseOnLiveSponge12110(@TempDir Path workDir) {
         Path spongeJar = FlectonePulseTestSupport.resolveJarProperty(FlectonePulseTestSupport.SPONGE_PLUGIN_PROPERTY);
-        ServerSpec spec = ServerSpec.builder()
+        ServerSpec spec = FlectonePulseTestSupport.withSeededLibraries(ServerSpec.builder()
                 .platform(Platform.SPONGE)
                 .version(MinecraftVersion.of(ServerVersion.V_1_21_10))
+                .workingDirectory(workDir)
                 .plugin(spongeJar)
                 .enableBridge(false)
-                .build();
+                .build());
 
         try (DebugStick debugStick = DebugStick.create();
              TestServer server = debugStick.startServer(spec)) {
+            FlectonePulseTestSupport.cacheDownloadedLibraries(workDir, spec.platform());
 
             ServerStatus status = server.pingStatus();
             assertFalse(status.descriptionPlain().isBlank(), "SpongeVanilla server status ping should return MOTD");

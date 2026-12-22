@@ -9,12 +9,20 @@ import net.flectone.debugstick.minecraft.state.InventoryState;
 import net.kyori.adventure.text.Component;
 import org.jspecify.annotations.NullMarked;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import net.flectone.debugstick.common.Platform;
+import net.flectone.debugstick.common.ServerSpec;
 
 /**
  * Shared utilities for FlectonePulse live E2E tests (plugin JAR resolution, indentation-aware YAML
@@ -31,9 +39,79 @@ public final class FlectonePulseTestSupport {
     public static final String NEOFORGE_PLUGIN_PLACEHOLDER = "${" + NEOFORGE_PLUGIN_PROPERTY + "}";
     public static final String SPONGE_PLUGIN_PROPERTY = "flectonepulse.sponge.jar";
     public static final String SPONGE_PLUGIN_PLACEHOLDER = "${" + SPONGE_PLUGIN_PROPERTY + "}";
+    public static final String LIBRARIES_CACHE_PROPERTY = "flectonepulse.e2e.libraries.cache";
     public static final String MESSAGE_YML = "plugins/FlectonePulse/message.yml";
 
     private FlectonePulseTestSupport() {
+    }
+
+    public static Path librariesCacheDir() {
+        String configured = System.getProperty(LIBRARIES_CACHE_PROPERTY);
+        if (configured != null && !configured.isBlank()) {
+            return Path.of(configured);
+        }
+
+        return Path.of(System.getProperty("user.home"), ".debugstick-cache", "flectonepulse-libraries");
+    }
+
+    public static String librariesRelativePath(Platform platform) {
+        return switch (platform) {
+            case FABRIC, NEOFORGE, SPONGE -> "config/flectonepulse/libraries";
+            default -> "plugins/FlectonePulse/libraries";
+        };
+    }
+
+    public static ServerSpec withSeededLibraries(ServerSpec spec) {
+        Path cacheDir = librariesCacheDir();
+        if (!Files.isDirectory(cacheDir)) {
+            return spec;
+        }
+
+        return spec.toBuilder()
+                .seededPath(librariesRelativePath(spec.platform()), cacheDir)
+                .build();
+    }
+
+    public static void cacheDownloadedLibraries(Path workingDirectory, Platform platform) {
+        Path source = workingDirectory.resolve(librariesRelativePath(platform));
+        if (!Files.isDirectory(source)) {
+            return;
+        }
+
+        Path cacheDir = librariesCacheDir();
+        try {
+            Files.createDirectories(cacheDir);
+            try (Stream<Path> walk = Files.walk(source)) {
+                for (Path current : walk.toList()) {
+                    if (Files.isDirectory(current)) {
+                        continue;
+                    }
+
+                    Path relative = source.relativize(current);
+                    Path destination = cacheDir.resolve(relative);
+                    if (Files.exists(destination)) {
+                        continue;
+                    }
+
+                    if (destination.getParent() != null) {
+                        Files.createDirectories(destination.getParent());
+                    }
+
+                    Path tempFile = Files.createTempFile(destination.getParent(), ".cache-", ".tmp");
+                    try {
+                        Files.copy(current, tempFile, StandardCopyOption.REPLACE_EXISTING);
+                        Files.move(tempFile, destination);
+                    } catch (FileAlreadyExistsException ignored) {
+                        Files.deleteIfExists(tempFile);
+                    } catch (IOException exception) {
+                        Files.deleteIfExists(tempFile);
+                        throw exception;
+                    }
+                }
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Failed to persist FlectonePulse E2E libraries cache", exception);
+        }
     }
 
     public static Path resolvePluginJar() {
