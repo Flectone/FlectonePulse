@@ -1,13 +1,18 @@
 package net.flectone.pulse.pipeline;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import com.google.gson.Gson;
 import java.util.concurrent.atomic.AtomicInteger;
+import net.flectone.minimessage.ZeroMiniMessage;
+import net.flectone.minimessage.ZeroMiniMessageProperties;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
 import net.flectone.pulse.model.entity.FPlayer;
@@ -187,6 +192,146 @@ class MessagePipelineImplIntegrationTest {
 
         // then
         assertEquals("plain text", plain);
+        assertTrue(legacy.contains("<green>"));
+    }
+
+    @Test
+    @DisplayName("should close previous ZeroMiniMessage and pick up updated properties on reload")
+    void shouldReloadAndCloseZeroMiniMessage() {
+        // given
+        String previousProp = System.getProperty(ZeroMiniMessageProperties.PROP_JIT_ENABLED);
+        MessagePipelineImpl pipeline = MessagePipelineTestFixture.createPipeline(serializer, playerAdapter, event -> event);
+        ZeroMiniMessage initial = pipeline.getZeroMiniMessage();
+
+        try {
+            assertFalse(initial.isClosed());
+
+            // when
+            System.setProperty(ZeroMiniMessageProperties.PROP_JIT_ENABLED, "false");
+            pipeline.reload();
+            ZeroMiniMessage reloaded = pipeline.getZeroMiniMessage();
+
+            // then
+            assertNotSame(initial, reloaded);
+            assertTrue(initial.isClosed());
+            assertFalse(reloaded.isClosed());
+            assertFalse(reloaded.properties().jitEnabled());
+
+            Component rendered = pipeline.build(MessageContext.builder()
+                    .module(ModuleName.MESSAGE_CHAT)
+                    .sender(player)
+                    .receiver(player)
+                    .message("<green>Reloaded")
+                    .flag(MessageFlag.USE_CACHE, false)
+                    .build());
+            assertEquals("Reloaded", serializer.toPlain(rendered));
+
+            // when
+            pipeline.close();
+
+            // then
+            assertTrue(reloaded.isClosed());
+        } finally {
+            pipeline.close();
+            if (previousProp == null) {
+                System.clearProperty(ZeroMiniMessageProperties.PROP_JIT_ENABLED);
+            } else {
+                System.setProperty(ZeroMiniMessageProperties.PROP_JIT_ENABLED, previousProp);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("should fall back to default Adventure MiniMessage when ZeroMiniMessage is disabled")
+    void shouldUseDefaultMiniMessageWhenZeroMiniMessageDisabled() {
+        // given
+        MessagePipelineImpl pipeline = MessagePipelineTestFixture.createPipeline(serializer, playerAdapter, event -> event, false);
+        assertNull(pipeline.getZeroMiniMessage());
+
+        TagResolver lazyProductionResolver = net.flectone.minimessage.tag.LazyTagResolver.of(new TagResolver[]{
+                net.kyori.adventure.text.minimessage.tag.standard.StandardTags.color(),
+                net.kyori.adventure.text.minimessage.tag.standard.StandardTags.clickEvent()
+        });
+
+        // when: customClick = true with LazyTagResolver (production FormattingContext layout)
+        given(playerAdapter.supportsCustomClick(player.uuid())).willReturn(true);
+        Component customClick = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(player)
+                .receiver(player)
+                .message("<green>Hello</green> <delete><click:run_command:'/say \"hi\"'>Click</click>")
+                .tagResolver(lazyProductionResolver)
+                .flag(MessageFlag.REMOVE_DISABLED_TAGS, true)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        Component openUrl = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(player)
+                .receiver(player)
+                .message("<click:open_url:'https://flectone.net'>Site</click>")
+                .tagResolver(lazyProductionResolver)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        Component suggestCmd = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(player)
+                .receiver(player)
+                .message("<click:suggest_command:'/msg Steve '>Msg</click>")
+                .tagResolver(lazyProductionResolver)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        Component withoutClickPerm = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(player)
+                .receiver(player)
+                .message("<click:run_command:'/op me'>NoPerm</click>")
+                .tagResolver(TagResolver.empty())
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        // when: customClick = false (older client -> must remain RUN_COMMAND)
+        given(playerAdapter.supportsCustomClick(player.uuid())).willReturn(false);
+        Component standardRunCommand = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(player)
+                .receiver(player)
+                .message("<click:run_command:'/help'>Help</click>")
+                .tagResolver(lazyProductionResolver)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        String legacy = pipeline.convertLegacy("&aGreen");
+
+        // then
+        assertEquals("Hello Click", serializer.toPlain(customClick));
+        ClickEvent<?> clickEvent = MessagePipelineTestFixture.findFirstClickEvent(customClick);
+        assertNotNull(clickEvent);
+        assertEquals(ClickEvent.Action.CUSTOM, clickEvent.action());
+        assertEquals(
+                ClickEvent.custom(
+                        net.kyori.adventure.key.Key.key("flectonepulse", "command"),
+                        net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder("{command:\"/say \\\"hi\\\"\"}")
+                ),
+                clickEvent
+        );
+
+        ClickEvent<?> urlEvent = MessagePipelineTestFixture.findFirstClickEvent(openUrl);
+        assertNotNull(urlEvent);
+        assertEquals(ClickEvent.Action.OPEN_URL, urlEvent.action());
+
+        ClickEvent<?> suggestEvent = MessagePipelineTestFixture.findFirstClickEvent(suggestCmd);
+        assertNotNull(suggestEvent);
+        assertEquals(ClickEvent.Action.SUGGEST_COMMAND, suggestEvent.action());
+
+        assertNull(MessagePipelineTestFixture.findFirstClickEvent(withoutClickPerm));
+
+        ClickEvent<?> runEvent = MessagePipelineTestFixture.findFirstClickEvent(standardRunCommand);
+        assertNotNull(runEvent);
+        assertEquals(ClickEvent.Action.RUN_COMMAND, runEvent.action());
+
         assertTrue(legacy.contains("<green>"));
     }
 }

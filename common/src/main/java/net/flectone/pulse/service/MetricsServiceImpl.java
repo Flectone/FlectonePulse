@@ -3,13 +3,19 @@ package net.flectone.pulse.service;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import lombok.RequiredArgsConstructor;
+import net.flectone.minimessage.JitMetricsSnapshot;
+import net.flectone.minimessage.ZeroMiniMessage;
 import net.flectone.pulse.config.Config;
 import net.flectone.pulse.file.FileFacade;
 import net.flectone.pulse.model.dto.MetricsDTO;
+import net.flectone.pulse.pipeline.MessagePipeline;
+import net.flectone.pulse.pipeline.MessagePipelineImpl;
 import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.sender.MetricsSender;
 import net.flectone.pulse.scheduler.TaskScheduler;
+import net.flectone.pulse.util.LazyInstance;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
@@ -22,6 +28,7 @@ public class MetricsServiceImpl implements MetricsService {
     private final PlatformServerAdapter platformServerAdapter;
     private final FileFacade fileFacade;
     private final ModuleController moduleController;
+    private final LazyInstance<MessagePipeline> messagePipeline;
 
     @Override
     public void start() {
@@ -30,6 +37,15 @@ public class MetricsServiceImpl implements MetricsService {
 
     @Override
     public MetricsDTO createMetrics() {
+        return createMetrics(false);
+    }
+
+    @Override
+    public void send() {
+        metricsSender.sendMetrics(createMetrics(true));
+    }
+
+    private MetricsDTO createMetrics(boolean drainJitMetrics) {
         Config config = fileFacade.config();
 
         return MetricsDTO.builder()
@@ -52,12 +68,21 @@ public class MetricsServiceImpl implements MetricsService {
                 .playerCount(platformServerAdapter.getOnlinePlayerCount())
                 .modules(moduleController.collectModuleStatuses())
                 .createdAt(Instant.now().toString())
+                .jitMetrics(collectJitMetrics(drainJitMetrics))
                 .build();
     }
 
-    @Override
-    public void send() {
-        metricsSender.sendMetrics(createMetrics());
+    private @Nullable JitMetricsSnapshot collectJitMetrics(boolean drain) {
+        if (!(messagePipeline.get() instanceof MessagePipelineImpl messagePipelineImpl)) {
+            return null;
+        }
+
+        ZeroMiniMessage zeroMiniMessage = messagePipelineImpl.getZeroMiniMessage();
+        if (zeroMiniMessage == null || !zeroMiniMessage.properties().metricsEnabled()) {
+            return null;
+        }
+
+        return drain ? zeroMiniMessage.drainMetricsSnapshot() : zeroMiniMessage.metricsSnapshot();
     }
 
     private String booleanToString(boolean value) {

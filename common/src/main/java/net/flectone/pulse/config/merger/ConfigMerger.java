@@ -30,6 +30,7 @@ public interface ConfigMerger {
     @Mapping(target = "internal", expression = "java(mergeInternal(target.build().internal().toBuilder(), source.internal()))")
     @Mapping(target = "logger", expression = "java(mergeLogger(target.build().logger().toBuilder(), source.logger()))")
     @Mapping(target = "cache", expression = "java(mergeCache(target.build().cache().toBuilder(), source.cache()))")
+    @Mapping(target = "zerominimessage", expression = "java(mergeZerominimessage(target.build().zerominimessage().toBuilder(), source.zerominimessage()))")
     @Mapping(target = "metrics", expression = "java(mergeMetrics(target.build().metrics().toBuilder(), source.metrics()))")
     Config merge(@MappingTarget Config.ConfigBuilder target, Config source);
 
@@ -73,6 +74,8 @@ public interface ConfigMerger {
 
         return target.types(merged).build();
     }
+
+    Config.Zerominimessage mergeZerominimessage(@MappingTarget Config.Zerominimessage.ZerominimessageBuilder target, Config.Zerominimessage source);
 
     Config.Metrics mergeMetrics(@MappingTarget Config.Metrics.MetricsBuilder target, Config.Metrics source);
 

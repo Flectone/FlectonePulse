@@ -16,6 +16,7 @@ import net.flectone.pulse.model.event.lifecycle.DisableEvent;
 import net.flectone.pulse.model.event.lifecycle.EnableEvent;
 import net.flectone.pulse.model.event.lifecycle.ReloadEvent;
 import net.flectone.pulse.persistence.database.Database;
+import net.flectone.pulse.pipeline.MessagePipelineImpl;
 import net.flectone.pulse.platform.adapter.PlatformServerAdapter;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.formatter.TimeFormatter;
@@ -180,6 +181,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         // close http client
         instance.get(HttpClient.class).close();
 
+        // close minimessage engine
+        instance.get(MessagePipelineImpl.class).close();
+
         // log plugin disabled
         fLogger.logDisabled();
     }
@@ -273,6 +277,9 @@ public class FlectonePulseAPIImpl extends FlectonePulseAPI {
         } catch (Exception e) {
             reloadException = new ReloadException(e);
         }
+
+        // reload minimessage engine with updated config and properties
+        instance.get(MessagePipelineImpl.class).reload();
 
         // reload logger filters
         instance.get(LogFilter.class).setFilters(fileFacade.config().logger().filter());

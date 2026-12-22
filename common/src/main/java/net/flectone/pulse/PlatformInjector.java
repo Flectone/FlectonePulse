@@ -14,9 +14,11 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import net.flectone.minimessage.CompiledTemplate;
-import net.flectone.minimessage.FlectoneMiniMessage;
 import net.flectone.minimessage.TemplateCache;
+import net.flectone.minimessage.ZeroMiniMessage;
+import net.flectone.minimessage.ZeroMiniMessageProperties;
 import net.flectone.pulse.checker.*;
+import net.flectone.pulse.config.Config;
 import net.flectone.pulse.constant.CacheName;
 import net.flectone.pulse.converter.*;
 import net.flectone.pulse.decorator.ComponentDecorator;
@@ -662,29 +664,52 @@ public abstract class PlatformInjector extends AbstractModule {
     }
 
     @Provides
-    @Singleton
-    public FlectoneMiniMessage provideFlectoneMiniMessage(MiniMessage miniMessage) {
-        Cache<String, CompiledTemplate> cache = Caffeine.newBuilder().maximumSize(4096).build();
-        return FlectoneMiniMessage.builder()
+    public Optional<ZeroMiniMessage> provideZeroMiniMessage(MiniMessage miniMessage, FileFacade fileFacade) {
+        if (!fileFacade.config().zerominimessage().enable()) {
+            return Optional.empty();
+        }
+
+        ZeroMiniMessageProperties properties = createZeroMiniMessageProperties(fileFacade.config());
+        return Optional.of(ZeroMiniMessage.builder()
                 .miniMessage(miniMessage)
                 .tags(TagResolver.empty())
-                .templateCache(new TemplateCache() {
-                    @Override
-                    public @Nullable CompiledTemplate getIfPresent(@NonNull String key) {
-                        return cache.getIfPresent(key);
-                    }
+                .properties(properties)
+                .templateCache(createTemplateCache(properties))
+                .build()
+        );
+    }
 
-                    @Override
-                    public void put(@NonNull String key, @NonNull CompiledTemplate value) {
-                        cache.put(key, value);
-                    }
+    static ZeroMiniMessageProperties createZeroMiniMessageProperties(Config config) {
+        return ZeroMiniMessageProperties.builder()
+                .jitEnabled(config.zerominimessage().jit())
+                .metricsEnabled(config.metrics().enable())
+                .build()
+                .withEnvironmentOverrides();
+    }
 
-                    @Override
-                    public void invalidateAll() {
-                        cache.invalidateAll();
-                    }
-                })
-                .build();
+    private TemplateCache createTemplateCache(ZeroMiniMessageProperties properties) {
+        int templateCacheSize = properties.templateCacheSize();
+        if (templateCacheSize <= 0) {
+            return TemplateCache.none();
+        }
+
+        Cache<String, CompiledTemplate> cache = Caffeine.newBuilder().maximumSize(templateCacheSize).build();
+        return new TemplateCache() {
+            @Override
+            public @Nullable CompiledTemplate getIfPresent(@NonNull String key) {
+                return cache.getIfPresent(key);
+            }
+
+            @Override
+            public void put(@NonNull String key, @NonNull CompiledTemplate value) {
+                cache.put(key, value);
+            }
+
+            @Override
+            public void invalidateAll() {
+                cache.invalidateAll();
+            }
+        };
     }
 
     @Provides

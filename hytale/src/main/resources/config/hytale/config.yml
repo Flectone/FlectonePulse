@@ -214,5 +214,8 @@ cache:
       duration: 1
       time_unit: "HOURS"
       size: 1000
+zerominimessage:
+  enable: true
+  jit: true
 metrics:
   enable: true

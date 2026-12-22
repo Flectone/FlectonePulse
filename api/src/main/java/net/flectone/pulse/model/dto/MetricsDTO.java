@@ -1,6 +1,8 @@
 package net.flectone.pulse.model.dto;
 
 import lombok.Builder;
+import net.flectone.minimessage.JitMetricsSnapshot;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
@@ -25,6 +27,7 @@ import java.util.Map;
  * @param playerCount how many players were online
  * @param modules which modules are switched on
  * @param createdAt when the report was taken
+ * @param jitMetrics optional anonymous ZeroMiniMessage JIT telemetry snapshot
  */
 @Builder
 public record MetricsDTO(
@@ -45,6 +48,51 @@ public record MetricsDTO(
         String databaseMode,
         int playerCount,
         Map<String, String> modules,
-        String createdAt
+        String createdAt,
+        @Nullable JitMetricsSnapshot jitMetrics
 ) {
+
+    public MetricsDTO(
+            String serverUUID,
+            String serverCore,
+            String serverVersion,
+            String osName,
+            String osVersion,
+            String osArchitecture,
+            String javaVersion,
+            int cpuCores,
+            long totalRAM,
+            String location,
+            String projectVersion,
+            String projectLanguage,
+            String onlineMode,
+            String proxyMode,
+            String databaseMode,
+            int playerCount,
+            Map<String, String> modules,
+            String createdAt
+    ) {
+        this(
+                serverUUID,
+                serverCore,
+                serverVersion,
+                osName,
+                osVersion,
+                osArchitecture,
+                javaVersion,
+                cpuCores,
+                totalRAM,
+                location,
+                projectVersion,
+                projectLanguage,
+                onlineMode,
+                proxyMode,
+                databaseMode,
+                playerCount,
+                modules,
+                createdAt,
+                null
+        );
+    }
+
 }

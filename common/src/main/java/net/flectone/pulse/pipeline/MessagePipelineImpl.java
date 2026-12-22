@@ -2,11 +2,12 @@ package net.flectone.pulse.pipeline;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.google.inject.Inject;
+import com.google.inject.Provider;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
-import lombok.RequiredArgsConstructor;
-import net.flectone.minimessage.FlectoneMiniMessage;
 import net.flectone.minimessage.RenderOptions;
+import net.flectone.minimessage.ZeroMiniMessage;
+import net.flectone.minimessage.converter.LegacyColorConverter;
 import net.flectone.minimessage.tag.CachingTagResolver;
 import net.flectone.pulse.constant.MessageFlag;
 import net.flectone.pulse.constant.ModuleName;
@@ -26,6 +27,7 @@ import net.kyori.adventure.nbt.api.BinaryTagHolder;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.minimessage.Context;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.TagPattern;
 import net.kyori.adventure.text.minimessage.tag.resolver.ArgumentQueue;
@@ -37,12 +39,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 @Singleton
-@RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class MessagePipelineImpl implements MessagePipeline {
 
     private static final Key CLICK_KEY = Key.key("flectonepulse", "command");
@@ -62,12 +64,52 @@ public class MessagePipelineImpl implements MessagePipeline {
     private static final RenderOptions PRESERVE_OPEN_CUSTOM_CLICK_REMOVE_DISABLED_OPTIONS = createRenderOptions(true, true, true);
 
     private final FLogger fLogger;
+    private final MiniMessage miniMessage;
     private final EventDispatcher eventDispatcher;
     private final ComponentSerializer componentSerializer;
-    private final FlectoneMiniMessage flectoneMiniMessage;
+    private final Provider<Optional<ZeroMiniMessage>> zeroMiniMessageProvider;
+    private final AtomicReference<@Nullable ZeroMiniMessage> zeroMiniMessage;
     private final LazyInstance<PlatformPlayerAdapter> platformPlayerAdapter;
     private final @Named("messageContext") Cache<MessageContext.CacheKey, Component> messageContextCache;
     private final @Named("legacyColorMessage") Cache<String, String> legacyColorMessageCache;
+
+    @Inject
+    public MessagePipelineImpl(FLogger fLogger,
+                               MiniMessage miniMessage,
+                               EventDispatcher eventDispatcher,
+                               ComponentSerializer componentSerializer,
+                               Provider<Optional<ZeroMiniMessage>> zeroMiniMessageProvider,
+                               LazyInstance<PlatformPlayerAdapter> platformPlayerAdapter,
+                               @Named("messageContext") Cache<MessageContext.CacheKey, Component> messageContextCache,
+                               @Named("legacyColorMessage") Cache<String, String> legacyColorMessageCache) {
+        this.fLogger = fLogger;
+        this.miniMessage = miniMessage;
+        this.eventDispatcher = eventDispatcher;
+        this.componentSerializer = componentSerializer;
+        this.zeroMiniMessageProvider = zeroMiniMessageProvider;
+        this.zeroMiniMessage = new AtomicReference<>(zeroMiniMessageProvider.get().orElse(null));
+        this.platformPlayerAdapter = platformPlayerAdapter;
+        this.messageContextCache = messageContextCache;
+        this.legacyColorMessageCache = legacyColorMessageCache;
+    }
+
+    public @Nullable ZeroMiniMessage getZeroMiniMessage() {
+        return zeroMiniMessage.get();
+    }
+
+    public void reload() {
+        ZeroMiniMessage previous = zeroMiniMessage.getAndSet(zeroMiniMessageProvider.get().orElse(null));
+        if (previous != null) {
+            previous.close();
+        }
+    }
+
+    public void close() {
+        ZeroMiniMessage current = zeroMiniMessage.get();
+        if (current != null) {
+            current.close();
+        }
+    }
 
     private static RenderOptions createRenderOptions(boolean customClick, boolean removeDisabledTags, boolean preserveOpenColorTags) {
         return RenderOptions.builder()
@@ -218,22 +260,58 @@ public class MessagePipelineImpl implements MessagePipeline {
         if (StringUtils.isEmpty(message)) return "";
         if (message.indexOf('&') < 0 && message.indexOf('§') < 0 && message.indexOf('#') < 0) return message;
 
-        return legacyColorMessageCache.get(message, flectoneMiniMessage::convertLegacy);
+        ZeroMiniMessage engine = zeroMiniMessage.get();
+        return legacyColorMessageCache.get(
+                message,
+                engine != null ? engine::convertLegacy : LegacyColorConverter::toMiniMessage
+        );
     }
 
     @NonNull
     private Component deserialize(MessageContext messageContext, boolean preserveOpenColorTags) {
         boolean removeDisabledTags = messageContext.isFlag(MessageFlag.REMOVE_DISABLED_TAGS) && !messageContext.isFlag(MessageFlag.PLAYER_MESSAGE);
         boolean customClick = platformPlayerAdapter.get().supportsCustomClick(messageContext.receiver().uuid());
-        RenderOptions options = resolveRenderOptions(customClick, removeDisabledTags, preserveOpenColorTags);
+        ZeroMiniMessage engine = zeroMiniMessage.get();
 
         try {
-            return flectoneMiniMessage.deserialize(messageContext.message(), messageContext.tagResolver(), options);
+            if (engine != null) {
+                RenderOptions options = resolveRenderOptions(customClick, removeDisabledTags, preserveOpenColorTags);
+                return engine.deserialize(messageContext.message(), messageContext.tagResolver(), options);
+            }
+
+            return deserializeDefault(messageContext, customClick, removeDisabledTags);
         } catch (Exception e) {
             fLogger.warning(e);
         }
 
         return Component.empty();
+    }
+
+    private Component deserializeDefault(MessageContext messageContext, boolean customClick, boolean removeDisabledTags) {
+        TagResolver resolver = messageContext.tagResolver();
+        if (removeDisabledTags) {
+            resolver = TagResolver.resolver(resolver, ReplacementTag.emptyResolver(resolver));
+        }
+
+        if (customClick && resolver.has("click")) {
+            TagResolver delegate = resolver;
+            TagResolver clickOverride = TagResolver.resolver("click", (arguments, ctx) -> {
+                if (arguments.hasNext()) {
+                    String action = arguments.pop().lowerValue();
+                    if ("run_command".equals(action) && arguments.hasNext()) {
+                        return Tag.styling(CUSTOM_CLICK_HANDLER.apply(arguments.pop().value()));
+                    }
+
+                    arguments.reset();
+                }
+
+                return delegate.resolve("click", arguments, ctx);
+            });
+            resolver = TagResolver.resolver(delegate, clickOverride);
+        }
+
+        // always need to replace legacy § with & to avoid MiniMessage problems
+        return miniMessage.deserialize(Strings.CS.replace(messageContext.message(), "§", "&"), resolver);
     }
 
     @Override

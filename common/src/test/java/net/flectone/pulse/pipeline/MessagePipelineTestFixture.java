@@ -5,9 +5,12 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.google.inject.Provider;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
-import net.flectone.minimessage.FlectoneMiniMessage;
+import net.flectone.minimessage.ZeroMiniMessage;
+import net.flectone.minimessage.ZeroMiniMessageProperties;
 import net.flectone.pulse.dispatcher.EventDispatcher;
 import net.flectone.pulse.logging.FLogger;
 import net.flectone.pulse.model.entity.FPlayer;
@@ -31,22 +34,40 @@ public final class MessagePipelineTestFixture {
             PlatformPlayerAdapter playerAdapter,
             Function<Event, Event> dispatcherHandler
     ) {
+        return createPipeline(serializer, playerAdapter, dispatcherHandler, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static MessagePipelineImpl createPipeline(
+            ComponentSerializerImpl serializer,
+            PlatformPlayerAdapter playerAdapter,
+            Function<Event, Event> dispatcherHandler,
+            boolean zeroMiniMessageEnabled
+    ) {
         EventDispatcher dispatcher = mock(EventDispatcher.class);
         given(dispatcher.dispatch(any(Event.class))).willAnswer(inv -> dispatcherHandler.apply(inv.getArgument(0)));
 
-        FlectoneMiniMessage flectoneMiniMessage = FlectoneMiniMessage.builder()
-                .miniMessage(MiniMessage.miniMessage())
-                .tags(StandardTags.defaults())
-                .build();
+        MiniMessage miniMessage = zeroMiniMessageEnabled
+                ? MiniMessage.miniMessage()
+                : MiniMessage.builder().tags(net.kyori.adventure.text.minimessage.tag.resolver.TagResolver.empty()).build();
+        Provider<Optional<ZeroMiniMessage>> zeroMiniMessageProvider = () -> zeroMiniMessageEnabled
+                ? Optional.of(ZeroMiniMessage.builder()
+                        .miniMessage(miniMessage)
+                        .tags(StandardTags.defaults())
+                        .properties(ZeroMiniMessageProperties.fromEnvironment())
+                        .build()
+                )
+                : Optional.empty();
 
         LazyInstance<PlatformPlayerAdapter> lazyAdapter = mock(LazyInstance.class);
         given(lazyAdapter.get()).willReturn(playerAdapter);
 
         return new MessagePipelineImpl(
                 mock(FLogger.class),
+                miniMessage,
                 dispatcher,
                 serializer,
-                flectoneMiniMessage,
+                zeroMiniMessageProvider,
                 lazyAdapter,
                 Caffeine.newBuilder().build(),
                 Caffeine.newBuilder().build()
