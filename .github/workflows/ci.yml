@@ -18,30 +18,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Unit & Protocol Tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout sources
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Setup JDK & Gradle
-        uses: ./.github/actions/setup
-
-      - name: Run unit and in-memory tests
-        run: ./gradlew test --continue --no-daemon
-
-      - name: Upload unit test reports on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: unit-test-reports
-          path: '**/build/reports/tests/test'
-          if-no-files-found: ignore
-          retention-days: 7
-
   build:
-    name: Build Platform JARs
+    name: Test & Build Platform JARs
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -65,15 +43,25 @@ jobs:
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
 
-      - name: Build all platform JARs
+      - name: Run tests and build all platform JARs
         run: |
           ./gradlew \
+            test \
             :minecraft-bukkit:buildFinalJar \
             :minecraft-fabric:buildFinalJar \
             :minecraft-neoforge:buildFinalJar \
             :minecraft-sponge:buildFinalJar \
             :hytale:buildFinalJar \
-            --no-daemon
+            --continue --no-daemon
+
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unit-test-reports
+          path: '**/build/reports/tests/test'
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload built JARs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -85,7 +73,7 @@ jobs:
 
   publish-snapshot:
     name: Publish Snapshot to Maven Central
-    needs: [test, build]
+    needs: build
     if: >-
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/master' &&

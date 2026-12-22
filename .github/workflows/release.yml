@@ -50,8 +50,16 @@ jobs:
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
 
-      - name: Run unit and in-memory tests
-        run: ./gradlew test --continue --no-daemon
+      - name: Run tests and build all platform JARs
+        run: |
+          ./gradlew \
+            test \
+            :minecraft-bukkit:buildFinalJar \
+            :minecraft-fabric:buildFinalJar \
+            :minecraft-neoforge:buildFinalJar \
+            :minecraft-sponge:buildFinalJar \
+            :hytale:buildFinalJar \
+            --continue --no-daemon
 
       - name: Upload unit test reports on failure
         if: failure()
@@ -61,16 +69,6 @@ jobs:
           path: '**/build/reports/tests/test'
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Build all platform JARs
-        run: |
-          ./gradlew \
-            :minecraft-bukkit:buildFinalJar \
-            :minecraft-fabric:buildFinalJar \
-            :minecraft-neoforge:buildFinalJar \
-            :minecraft-sponge:buildFinalJar \
-            :hytale:buildFinalJar \
-            --no-daemon
 
       - name: Upload built JARs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
