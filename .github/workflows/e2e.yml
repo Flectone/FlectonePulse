@@ -15,7 +15,8 @@ on:
           - paper-command
           - paper-platform
           - velocity-proxy
-          - cross-platform-paper-folia
+          - cross-platform-paper-modern
+          - cross-platform-paper-legacy
           - cross-platform-modded
   workflow_call:
     inputs:
@@ -100,11 +101,21 @@ jobs:
                   ),
               },
               {
-                  "name": "cross-platform-paper-folia",
-                  "cache_key": "cross-platform-folia-paper-1.16.5-26.4.1",
+                  "name": "cross-platform-paper-modern",
+                  "cache_key": "cross-platform-folia-paper-modern",
                   "test_args": (
                       '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.runsFlectonePulseCleanlyOnLiveFolia1214" '
-                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifies*"'
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifiesPaper12111NativeDialogApiForChatSetting" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifiesModernPaper2641ProtocolAndDialogApi"'
+                  ),
+              },
+              {
+                  "name": "cross-platform-paper-legacy",
+                  "cache_key": "cross-platform-paper-legacy",
+                  "test_args": (
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifiesPaper1204PreDataComponentsProtocol" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifiesLegacyPaper1192ProtocolArmorStandBubblesAndLegacyTab" '
+                      '--tests "net.flectone.pulse.e2e.platform.CrossPlatformE2ETest.verifiesLegacyPaper1165ProtocolWithIgnoreJavaVersion"'
                   ),
               },
               {
@@ -165,6 +176,17 @@ jobs:
           key: debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-v1
           restore-keys: |
             debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-
+          save-always: true
+
+      - name: Cache FlectonePulse runtime libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/flectonepulse-libraries
+          key: flectonepulse-e2e-libs-${{ runner.os }}-${{ matrix.cache_key }}-${{ hashFiles('gradle.properties') }}
+          restore-keys: |
+            flectonepulse-e2e-libs-${{ runner.os }}-${{ matrix.cache_key }}-
+            flectonepulse-e2e-libs-${{ runner.os }}-
+          save-always: true
 
       - name: Run in-memory 1.8.8-26.4.1 protocol matrix
         if: matrix.name == 'paper-message'
@@ -227,8 +249,19 @@ jobs:
           key: debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-v1
           restore-keys: |
             debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-
+          save-always: true
 
-      - name: Run Velocity proxy E2E against MariaDB 11
+      - name: Cache FlectonePulse runtime libraries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/flectonepulse-libraries
+          key: flectonepulse-e2e-libs-${{ runner.os }}-velocity-paper-${{ hashFiles('gradle.properties') }}
+          restore-keys: |
+            flectonepulse-e2e-libs-${{ runner.os }}-velocity-paper-
+            flectonepulse-e2e-libs-${{ runner.os }}-
+          save-always: true
+
+      - name: Run Velocity proxy E2E against MariaDB 13
         run: >-
           ./gradlew :e2e-tests:e2eTest
           --tests "net.flectone.pulse.e2e.platform.VelocityProxySyncE2ETest"

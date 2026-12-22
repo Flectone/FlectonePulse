@@ -50,8 +50,8 @@ jobs:
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
 
-      - name: Run unit tests
-        run: ./gradlew test -x :e2e-tests:test --continue --no-daemon
+      - name: Run unit and in-memory tests
+        run: ./gradlew test --continue --no-daemon
 
       - name: Upload unit test reports on failure
         if: failure()
