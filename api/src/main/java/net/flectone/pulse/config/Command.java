@@ -452,9 +452,8 @@ public record Command(
         @With
         @Builder(toBuilder = true)
         public record Editor(
-                String host,
-                Boolean https,
-                Integer port
+                String token,
+                String url
         ) {
         }
 

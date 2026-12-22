@@ -464,9 +464,8 @@ flectonepulse:
   - "flectonepulse"
   - "fp"
   editor:
-    host: ""
-    https: false
-    port: 25566
+    token: ""
+    url: "https://flectone.net"
   destination:
     type: "CHAT"
   cooldown:

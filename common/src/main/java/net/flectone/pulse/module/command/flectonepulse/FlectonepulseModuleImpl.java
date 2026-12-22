@@ -1,7 +1,5 @@
 package net.flectone.pulse.module.command.flectonepulse;
 
-import com.alessiodp.libby.Library;
-import com.alessiodp.libby.relocation.Relocation;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.gson.Gson;
@@ -11,7 +9,6 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import lombok.RequiredArgsConstructor;
-import net.flectone.pulse.BuildConfig;
 import net.flectone.pulse.FlectonePulse;
 import net.flectone.pulse.config.Command;
 import net.flectone.pulse.config.Localization;
@@ -26,8 +23,7 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.ComponentMessageContext;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.flectone.pulse.module.command.flectonepulse.web.SparkServer;
-import net.flectone.pulse.module.command.flectonepulse.web.service.UrlService;
+import net.flectone.pulse.module.command.flectonepulse.editor.WebEditorService;
 import net.flectone.pulse.persistence.database.dump.DatabaseExporter;
 import net.flectone.pulse.persistence.database.dump.DatabaseImporter;
 import net.flectone.pulse.pipeline.MessagePipeline;
@@ -35,14 +31,12 @@ import net.flectone.pulse.platform.controller.ModuleCommandController;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.formatter.TimeFormatter;
 import net.flectone.pulse.platform.provider.CommandParserProvider;
-import net.flectone.pulse.resolver.LibraryResolver;
-import net.flectone.pulse.resolver.ReflectionResolver;
 import net.flectone.pulse.scheduler.TaskScheduler;
 import net.flectone.pulse.service.MetricsService;
 import net.flectone.pulse.service.SocialService;
-import net.flectone.pulse.util.LazyInstance;
 import net.flectone.pulse.util.WebUtil;
 import net.kyori.adventure.text.Component;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.suggestion.BlockingSuggestionProvider;
@@ -51,7 +45,6 @@ import org.jspecify.annotations.NonNull;
 
 import java.io.File;
 import java.io.IOException;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -69,24 +62,23 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor(onConstructor = @__(@Inject))
 public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
-    private static final String SPARK_CLASS = BuildConfig.RELOCATED_PATTERN + ".spark.Service";
     private static final String PASTES_DEV_URL = "https://pastes.dev/";
     private static final URI API_PASTES_DEV = URI.create("https://api.pastes.dev/post");
     private static final String ZIP_EXTENSION = ".zip";
     private static final String JSON_EXTENSION = ".json";
+    private static final String EDITOR_ACTION_APPLY = "apply";
+    private static final String EDITOR_ACTION_UNDO = "undo";
 
     private final Cache<String, List<Suggestion>> suggestionCache = Caffeine.newBuilder()
             .expireAfterWrite(5, TimeUnit.SECONDS)
             .maximumSize(10)
             .build();
 
-    private final LazyInstance<SparkServer> sparkServer;
-    private final LazyInstance<UrlService> urlService;
+    private final WebEditorService webEditorService;
     private final FileFacade fileFacade;
     private final FlectonePulse flectonePulse;
     private final CommandParserProvider commandParserProvider;
     private final TimeFormatter timeFormatter;
-    private final ReflectionResolver reflectionResolver;
     private final TaskScheduler taskScheduler;
     private final MessageDispatcher messageDispatcher;
     private final ModuleController moduleController;
@@ -106,24 +98,18 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     @Override
     public void onEnable() {
         String promptType = commandModuleController.addPrompt(this, 0, Localization.Command.Prompt::type);
-        String file = commandModuleController.addPrompt(this, 1, Localization.Command.Prompt::value);
+        String promptValue = commandModuleController.addPrompt(this, 1, Localization.Command.Prompt::value);
+        String promptId = commandModuleController.addPrompt(this, 2, Localization.Command.Prompt::id);
         commandModuleController.registerCommand(this, commandBuilder -> commandBuilder
                 .permission(permission().name())
                 .required(promptType, commandParserProvider.singleMessageParser(), typeSuggestion())
-                .optional(file, commandParserProvider.singleMessageParser(), fileSuggestion())
+                .optional(promptValue, commandParserProvider.singleMessageParser(), fileSuggestion())
+                .optional(promptId, commandParserProvider.singleMessageParser())
         );
-
-        if (reflectionResolver.hasClass(SPARK_CLASS)) {
-            enableSpark();
-        }
     }
 
     @Override
     public void onDisable() {
-        if (reflectionResolver.hasClass(SPARK_CLASS)) {
-            sparkServer.get().onDisable();
-        }
-
         commandModuleController.clearPrompts(this);
     }
 
@@ -138,7 +124,9 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                 yield false;
             }
             case EDITOR -> {
-                commandEditor(fPlayer, operation);
+                String action = commandContext.<String>optional(commandModuleController.getPrompt(this, 1)).orElse(null);
+                String code = commandContext.<String>optional(commandModuleController.getPrompt(this, 2)).orElse(null);
+                taskScheduler.runAsync(name(), () -> commandEditor(fPlayer, operation, action, code));
                 yield false;
             }
             case EXPORT, EXPORT_ALL -> {
@@ -290,78 +278,200 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         return true;
     }
 
-    private boolean commandEditor(FPlayer fPlayer, Operation operation) {
-        if (config().editor().host().isEmpty()) {
+    private void commandEditor(FPlayer fPlayer, Operation operation, String action, String code) {
+        if (EDITOR_ACTION_APPLY.equalsIgnoreCase(action)) {
+            commandEditorApply(fPlayer, operation, code);
+            return;
+        }
+
+        if (EDITOR_ACTION_UNDO.equalsIgnoreCase(action)) {
+            commandEditorUndo(fPlayer, operation);
+            return;
+        }
+
+        sendMessageStarting(fPlayer, operation);
+
+        String playerLocale = socialService.getSetting(fPlayer, SettingText.LOCALE);
+        WebEditorService.SessionResult result = webEditorService.createSession(playerLocale);
+        if (!result.success()) {
+            sendEditorError(fPlayer, result.errorCode(), result.errorMessage());
+            return;
+        }
+
+        String url = result.url();
+        if (fPlayer.isConsole()) {
+            fLogger.info("Web editor link: %s", url);
+        } else {
+            messageDispatcher.dispatch(EventMetadata.builder()
+                    .destination(config().destination())
+                    .sound(soundOrThrow())
+                    .messageContext(fResolver -> MessageContext.builder()
+                            .module(this.name())
+                            .sender(fPlayer)
+                            .receiver(fResolver)
+                            .message(Strings.CS.replace(localization(fResolver).formatEditor(), "<url>", url))
+                            .build()
+                    )
+                    .build()
+            );
+        }
+
+        if ("TRIAL".equalsIgnoreCase(result.authMode()) && result.trialRemaining() != null && result.trialLimit() != null) {
+            sendEditorTrialInfo(fPlayer, result.trialRemaining(), result.trialLimit());
+        }
+    }
+
+    private void commandEditorApply(FPlayer fPlayer, Operation operation, String code) {
+        if (StringUtils.isBlank(code)) {
             messageDispatcher.dispatch(EventMetadata.builder()
                     .messageContext(fResolver -> MessageContext.builder()
                             .module(ModuleName.ERROR)
                             .sender(fPlayer)
                             .receiver(fResolver)
-                            .message(localization(fResolver).nullHostEditor())
+                            .message(localization(fResolver).nullEditorCode())
                             .build()
                     )
                     .build()
             );
-
-            return false;
+            return;
         }
 
         sendMessageStarting(fPlayer, operation);
 
-        String url = urlService.get().generateUrl();
-
-        reflectionResolver.hasClassOrElse(SPARK_CLASS, this::loadSparkLibrary);
-
-        int port = config().editor().port();
-        if (!isPortAvailable(port)) {
-            sendNullPortMessage(fPlayer, port);
-            return false;
+        WebEditorService.FetchPatchResult fetchResult = webEditorService.fetchPatch(code);
+        if (!fetchResult.success()) {
+            sendEditorError(fPlayer, fetchResult.errorCode(), fetchResult.errorMessage());
+            return;
         }
 
-        enableSpark();
+        Runnable applyAndReload = () -> {
+            Path backupDir = null;
+            try {
+                backupDir = webEditorService.createEditorBackup();
+                int appliedCount = webEditorService.applyOperations(fetchResult.operations());
+                flectonePulse.reload();
 
-        if (!sparkServer.get().isEnable()) {
-            sendNullPortMessage(fPlayer, port);
-            return false;
+                messageDispatcher.dispatch(EventMetadata.builder()
+                        .destination(config().destination())
+                        .sound(soundOrThrow())
+                        .messageContext(fResolver -> MessageContext.builder()
+                                .module(this.name())
+                                .sender(fPlayer)
+                                .receiver(fResolver)
+                                .message(Strings.CS.replace(localization(fResolver).formatEditorApply(), "<count>", String.valueOf(appliedCount)))
+                                .build()
+                        )
+                        .build()
+                );
+
+                if ("TRIAL".equalsIgnoreCase(fetchResult.authMode()) && fetchResult.trialRemaining() != null && fetchResult.trialLimit() != null) {
+                    sendEditorTrialInfo(fPlayer, fetchResult.trialRemaining(), fetchResult.trialLimit());
+                }
+            } catch (Exception e) {
+                fLogger.warning(e);
+
+                if (backupDir != null) {
+                    try {
+                        webEditorService.restoreBackup(backupDir);
+                        flectonePulse.reload();
+                    } catch (Exception rollbackError) {
+                        fLogger.warning(rollbackError);
+                    }
+                }
+
+                sendEditorError(fPlayer, "APPLY_FAILED", StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
+            }
+        };
+
+        if (config().executeInMainThread()) {
+            taskScheduler.runSync(applyAndReload::run);
+        } else {
+            applyAndReload.run();
+        }
+    }
+
+    private void commandEditorUndo(FPlayer fPlayer, Operation operation) {
+        Path latestBackup = webEditorService.findLatestEditorBackup();
+        if (latestBackup == null) {
+            messageDispatcher.dispatch(EventMetadata.builder()
+                    .messageContext(fResolver -> MessageContext.builder()
+                            .module(ModuleName.ERROR)
+                            .sender(fPlayer)
+                            .receiver(fResolver)
+                            .message(localization(fResolver).nullEditorBackup())
+                            .build()
+                    )
+                    .build()
+            );
+            return;
         }
 
+        sendMessageStarting(fPlayer, operation);
+
+        Runnable restoreAndReload = () -> {
+            try {
+                webEditorService.restoreBackup(latestBackup);
+                flectonePulse.reload();
+
+                messageDispatcher.dispatch(EventMetadata.builder()
+                        .destination(config().destination())
+                        .sound(soundOrThrow())
+                        .messageContext(fResolver -> MessageContext.builder()
+                                .module(this.name())
+                                .sender(fPlayer)
+                                .receiver(fResolver)
+                                .message(localization(fResolver).formatEditorUndo())
+                                .build()
+                        )
+                        .build()
+                );
+            } catch (Exception e) {
+                fLogger.warning(e);
+                sendEditorError(fPlayer, "UNDO_FAILED", StringUtils.defaultIfBlank(e.getMessage(), e.getClass().getSimpleName()));
+            }
+        };
+
+        if (config().executeInMainThread()) {
+            taskScheduler.runSync(restoreAndReload::run);
+        } else {
+            restoreAndReload.run();
+        }
+    }
+
+    private void sendEditorTrialInfo(FPlayer fPlayer, int remaining, int limit) {
         messageDispatcher.dispatch(EventMetadata.builder()
                 .destination(config().destination())
-                .sound(soundOrThrow())
                 .messageContext(fResolver -> MessageContext.builder()
                         .module(this.name())
                         .sender(fPlayer)
                         .receiver(fResolver)
-                        .message(Strings.CS.replace(localization(fResolver).formatEditor(), "<url>", url))
+                        .message(Strings.CS.replace(Strings.CS.replace(localization(fResolver).formatEditorTrial(), "<remaining>", String.valueOf(remaining)), "<limit>", String.valueOf(limit)))
                         .build()
                 )
                 .build()
         );
-
-        return true;
     }
 
-    private void sendNullPortMessage(FPlayer fPlayer, int port) {
+    private void sendEditorError(FPlayer fPlayer, String errorCode, String errorMessage) {
+        String safeError = StringUtils.defaultIfBlank(errorMessage, StringUtils.defaultString(errorCode, "Unknown error"));
         messageDispatcher.dispatch(EventMetadata.builder()
-                .messageContext(fResolver -> MessageContext.builder()
-                        .module(ModuleName.ERROR)
-                        .sender(fPlayer)
-                        .receiver(fResolver)
-                        .message(Strings.CS.replace(localization(fResolver).nullPortEditor(), "<port>", String.valueOf(port)))
-                        .build()
-                )
+                .messageContext(fResolver -> {
+                    Localization.Command.Flectonepulse loc = localization(fResolver);
+                    String template = switch (StringUtils.defaultString(errorCode)) {
+                        case "TRIAL_EXHAUSTED" -> loc.editorTrialExhausted();
+                        case "INVALID_TOKEN", "TOKEN_EXPIRED", "TOKEN_SERVER_LIMIT" -> loc.editorInvalidToken();
+                        default -> loc.editorError();
+                    };
+
+                    return MessageContext.builder()
+                            .module(ModuleName.ERROR)
+                            .sender(fPlayer)
+                            .receiver(fResolver)
+                            .message(Strings.CS.replace(template, "<error>", safeError))
+                            .build();
+                })
                 .build()
         );
-    }
-
-    private boolean isPortAvailable(int port) {
-        if (sparkServer.get().isEnable()) return true;
-
-        try (var _ = new ServerSocket(port)) {
-            return true;
-        } catch (IOException _) {
-            return false;
-        }
     }
 
     private boolean commandExport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
@@ -652,13 +762,6 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                 .orElse(Operation.RELOAD);
     }
 
-    private void enableSpark() {
-        SparkServer server = sparkServer.get();
-        if (!server.isEnable()) {
-            server.onEnable();
-        }
-    }
-
     private @NonNull BlockingSuggestionProvider<FPlayer> typeSuggestion() {
         return (_, _) -> Arrays.stream(Operation.values())
                 .map(operation -> Suggestion.suggestion(operation.name().toLowerCase()))
@@ -670,6 +773,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
             Optional<String> optionalType = commandContext.optional(commandModuleController.getPrompt(this, 0));
 
             List<Suggestion> suggestions = switch (optionalType.map(this::getOperation).orElse(Operation.RELOAD)) {
+                case EDITOR -> List.of(Suggestion.suggestion(EDITOR_ACTION_APPLY), Suggestion.suggestion(EDITOR_ACTION_UNDO));
                 case IMPORT -> suggestionCache.get(ZIP_EXTENSION, this::findFiles);
                 case DATABASE_IMPORT -> suggestionCache.get(JSON_EXTENSION, this::findFiles);
                 default -> List.of();
@@ -693,22 +797,6 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
             return List.of();
         }
-    }
-
-    private void loadSparkLibrary(LibraryResolver libraryResolver) {
-        libraryResolver.loadLibrary(Library.builder()
-                .groupId("com{}sparkjava")
-                .artifactId("spark-core")
-                .version(BuildConfig.SPARK_VERSION)
-                .repository(BuildConfig.MAVEN_REPOSITORY)
-                .resolveTransitiveDependencies(true)
-                .relocate(Relocation.builder()
-                        .pattern("spark")
-                        .relocatedPattern(BuildConfig.RELOCATED_PATTERN + ".spark")
-                        .build()
-                )
-                .build()
-        );
     }
 
     public enum Operation {

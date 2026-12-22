@@ -40,7 +40,6 @@ ext.libraries = [
                 "com.yandex.cloud:java-sdk-services:$yandexsdk_version",
                 "com.deepl.api:deepl-java:$deepl_version",
                 "com.ibm.icu:icu4j:$icu4j_version",
-                "com.sparkjava:spark-core:$spark_version",
                 "net.luckperms:api:$luckpermsapi_version"
         ]
 ]
