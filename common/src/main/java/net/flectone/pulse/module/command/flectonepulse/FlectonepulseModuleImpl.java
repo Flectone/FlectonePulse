@@ -23,7 +23,9 @@ import net.flectone.pulse.model.entity.FPlayer;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.ComponentMessageContext;
 import net.flectone.pulse.model.event.message.context.MessageContext;
-import net.flectone.pulse.module.command.flectonepulse.editor.WebEditorService;
+import net.flectone.pulse.module.command.flectonepulse.editor.EditorFacade;
+import net.flectone.pulse.module.command.flectonepulse.editor.model.EditorPatchResult;
+import net.flectone.pulse.module.command.flectonepulse.editor.model.EditorSessionResult;
 import net.flectone.pulse.persistence.database.dump.DatabaseExporter;
 import net.flectone.pulse.persistence.database.dump.DatabaseImporter;
 import net.flectone.pulse.pipeline.MessagePipeline;
@@ -74,7 +76,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
             .maximumSize(10)
             .build();
 
-    private final WebEditorService webEditorService;
+    private final EditorFacade editorFacade;
     private final FileFacade fileFacade;
     private final FlectonePulse flectonePulse;
     private final CommandParserProvider commandParserProvider;
@@ -292,7 +294,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         sendMessageStarting(fPlayer, operation);
 
         String playerLocale = socialService.getSetting(fPlayer, SettingText.LOCALE);
-        WebEditorService.SessionResult result = webEditorService.createSession(playerLocale);
+        EditorSessionResult result = editorFacade.createSession(playerLocale);
         if (!result.success()) {
             sendEditorError(fPlayer, result.errorCode(), result.errorMessage());
             return;
@@ -338,7 +340,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
         sendMessageStarting(fPlayer, operation);
 
-        WebEditorService.FetchPatchResult fetchResult = webEditorService.fetchPatch(code);
+        EditorPatchResult fetchResult = editorFacade.fetchPatch(code);
         if (!fetchResult.success()) {
             sendEditorError(fPlayer, fetchResult.errorCode(), fetchResult.errorMessage());
             return;
@@ -347,8 +349,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         Runnable applyAndReload = () -> {
             Path backupDir = null;
             try {
-                backupDir = webEditorService.createEditorBackup();
-                int appliedCount = webEditorService.applyOperations(fetchResult.operations());
+                backupDir = editorFacade.createEditorBackup(fetchResult.images().keySet());
+                int appliedCount = editorFacade.applyPatch(fetchResult.operations(), fetchResult.images());
                 flectonePulse.reload();
 
                 messageDispatcher.dispatch(EventMetadata.builder()
@@ -372,7 +374,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
                 if (backupDir != null) {
                     try {
-                        webEditorService.restoreBackup(backupDir);
+                        editorFacade.restoreBackup(backupDir);
                         flectonePulse.reload();
                     } catch (Exception rollbackError) {
                         fLogger.warning(rollbackError);
@@ -391,7 +393,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
     }
 
     private void commandEditorUndo(FPlayer fPlayer, Operation operation) {
-        Path latestBackup = webEditorService.findLatestEditorBackup();
+        Path latestBackup = editorFacade.findLatestEditorBackup();
         if (latestBackup == null) {
             messageDispatcher.dispatch(EventMetadata.builder()
                     .messageContext(fResolver -> MessageContext.builder()
@@ -410,7 +412,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
         Runnable restoreAndReload = () -> {
             try {
-                webEditorService.restoreBackup(latestBackup);
+                editorFacade.restoreBackup(latestBackup);
                 flectonePulse.reload();
 
                 messageDispatcher.dispatch(EventMetadata.builder()
