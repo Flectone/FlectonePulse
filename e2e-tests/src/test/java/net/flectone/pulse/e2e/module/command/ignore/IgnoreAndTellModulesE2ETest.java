@@ -50,14 +50,16 @@ class IgnoreAndTellModulesE2ETest {
         spy.expectChat().since(spyTellMark).containsPlain("FirstPrivateMsg").within(Duration.ofSeconds(5));
 
         long aliceReplyMark = alice.mark();
+        long bobReplyMark = bob.mark();
         bob.sendCommand("/reply GotYourMessage");
         alice.expectChat().since(aliceReplyMark).containsPlain("GotYourMessage").within(Duration.ofSeconds(5));
+        bob.expectChat().since(bobReplyMark).containsPlain("GotYourMessage").within(Duration.ofSeconds(5));
 
         // when & then
         // 2. Bob ignores Alice so global chat, mention sound, and /tell are blocked for Bob
         long ignoreMark = bob.mark();
         bob.sendCommand("/ignore SocAlice");
-        bob.expectChat().since(ignoreMark).containsPlain("SocAlice").within(Duration.ofSeconds(5));
+        bob.expectChat().since(ignoreMark).containsPlain("You ignore SocAlice").within(Duration.ofSeconds(5));
 
         long bobBlockedChatMark = bob.mark();
         long spyGlobalMark = spy.mark();
@@ -80,7 +82,7 @@ class IgnoreAndTellModulesE2ETest {
         // 3. Unignore restores /tell immediately
         long unignoreMark = bob.mark();
         bob.sendCommand("/ignore SocAlice");
-        bob.expectChat().since(unignoreMark).within(Duration.ofSeconds(5));
+        bob.expectChat().since(unignoreMark).containsPlain("You unignore SocAlice").within(Duration.ofSeconds(5));
 
         long restoredMark = bob.mark();
         alice.sendCommand("/tell SocBob BackInTouch");

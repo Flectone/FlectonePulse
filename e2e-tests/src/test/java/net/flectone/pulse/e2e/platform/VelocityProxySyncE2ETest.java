@@ -276,14 +276,16 @@ class VelocityProxySyncE2ETest {
             bob.expectChat().since(bobTellMark).containsPlain("CrossServerSecretTell").within(Duration.ofSeconds(8));
 
             long aliceReplyMark = alice.mark();
+            long bobReplyMark = bob.mark();
             bob.sendCommand("/reply CrossServerSecretReply");
             alice.expectChat().since(aliceReplyMark).containsPlain("CrossServerSecretReply").within(Duration.ofSeconds(8));
+            bob.expectChat().since(bobReplyMark).containsPlain("CrossServerSecretReply").within(Duration.ofSeconds(8));
 
             // when & then
             // 2. Cross-server /ignore blocks global chat and /tell until unignored
             long ignoreConfirm = bob.mark();
             bob.sendCommand("/ignore SocPrxAlice");
-            bob.expectChat().since(ignoreConfirm).within(Duration.ofSeconds(8));
+            bob.expectChat().since(ignoreConfirm).containsPlain("You ignore SocPrxAlice").within(Duration.ofSeconds(8));
             FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
 
             long bobBlockedGlobal = bob.mark();
@@ -296,7 +298,7 @@ class VelocityProxySyncE2ETest {
 
             long unignoreConfirm = bob.mark();
             bob.sendCommand("/ignore SocPrxAlice");
-            bob.expectChat().since(unignoreConfirm).within(Duration.ofSeconds(8));
+            bob.expectChat().since(unignoreConfirm).containsPlain("You unignore SocPrxAlice").within(Duration.ofSeconds(8));
             FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
 
             long bobRestoredTell = bob.mark();
