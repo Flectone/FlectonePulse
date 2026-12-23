@@ -47,6 +47,8 @@ jobs:
 
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
+        with:
+          cache-modded-toolchains: 'true'
 
       - name: Build E2E platform JARs
         run: |
@@ -162,6 +164,8 @@ jobs:
 
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
+        with:
+          cache-read-only: 'true'
 
       - name: Download built platform JARs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -169,24 +173,25 @@ jobs:
           name: ${{ inputs.artifact-name || 'FlectonePulse' }}
           path: build/libs
 
-      - name: Cache DebugStick server downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore DebugStick server downloads cache
+        id: cache-servers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.debugstick-cache/servers
           key: debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-v1
           restore-keys: |
             debugstick-servers-${{ runner.os }}-${{ matrix.cache_key }}-
-          save-always: true
 
-      - name: Cache FlectonePulse runtime libraries
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore FlectonePulse runtime libraries cache
+        id: cache-libs
+        if: matrix.name != 'paper-message' && matrix.name != 'paper-command'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.debugstick-cache/flectonepulse-libraries
           key: flectonepulse-e2e-libs-${{ runner.os }}-${{ matrix.cache_key }}-${{ hashFiles('gradle.properties') }}
           restore-keys: |
             flectonepulse-e2e-libs-${{ runner.os }}-${{ matrix.cache_key }}-
             flectonepulse-e2e-libs-${{ runner.os }}-
-          save-always: true
 
       - name: Run in-memory 1.8.8-26.4.1 protocol matrix
         if: matrix.name == 'paper-message'
@@ -194,6 +199,20 @@ jobs:
 
       - name: Run E2E shard (${{ matrix.name }})
         run: ./gradlew :e2e-tests:e2eTest ${{ matrix.test_args }} --no-daemon
+
+      - name: Save DebugStick server downloads cache
+        if: always() && steps.cache-servers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/servers
+          key: ${{ steps.cache-servers.outputs.cache-primary-key }}
+
+      - name: Save FlectonePulse runtime libraries cache
+        if: always() && matrix.name != 'paper-message' && matrix.name != 'paper-command' && steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/flectonepulse-libraries
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
       - name: Upload E2E failure diagnostics (traces & reports)
         if: failure()
@@ -235,6 +254,8 @@ jobs:
 
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
+        with:
+          cache-read-only: 'true'
 
       - name: Download built platform JARs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -242,24 +263,24 @@ jobs:
           name: ${{ inputs.artifact-name || 'FlectonePulse' }}
           path: build/libs
 
-      - name: Cache DebugStick server downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore DebugStick server downloads cache
+        id: cache-servers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.debugstick-cache/servers
           key: debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-v1
           restore-keys: |
             debugstick-servers-${{ runner.os }}-velocity-4.4.1-paper-1.21.4-
-          save-always: true
 
-      - name: Cache FlectonePulse runtime libraries
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore FlectonePulse runtime libraries cache
+        id: cache-libs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.debugstick-cache/flectonepulse-libraries
           key: flectonepulse-e2e-libs-${{ runner.os }}-velocity-paper-${{ hashFiles('gradle.properties') }}
           restore-keys: |
             flectonepulse-e2e-libs-${{ runner.os }}-velocity-paper-
             flectonepulse-e2e-libs-${{ runner.os }}-
-          save-always: true
 
       - name: Run Velocity proxy E2E against MariaDB 13
         run: >-
@@ -272,6 +293,20 @@ jobs:
           -Dflectonepulse.e2e.db.user=root
           -Dflectonepulse.e2e.db.password=flectonepulse
           --no-daemon
+
+      - name: Save DebugStick server downloads cache
+        if: always() && steps.cache-servers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/servers
+          key: ${{ steps.cache-servers.outputs.cache-primary-key }}
+
+      - name: Save FlectonePulse runtime libraries cache
+        if: always() && steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.debugstick-cache/flectonepulse-libraries
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
       - name: Upload E2E failure diagnostics (traces & reports)
         if: failure()

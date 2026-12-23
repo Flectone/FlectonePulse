@@ -49,6 +49,8 @@ jobs:
 
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
+        with:
+          cache-modded-toolchains: 'true'
 
       - name: Run tests and build all platform JARs
         run: |
@@ -101,6 +103,8 @@ jobs:
 
       - name: Setup JDK & Gradle
         uses: ./.github/actions/setup
+        with:
+          cache-read-only: 'true'
 
       - name: Publish Release to Maven Central
         run: ./gradlew :api:publishToMavenCentral --no-daemon
