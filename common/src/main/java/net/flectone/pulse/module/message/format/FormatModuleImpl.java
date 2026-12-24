@@ -40,6 +40,7 @@ import net.flectone.pulse.pipeline.MessagePipeline;
 import net.flectone.pulse.platform.controller.ModuleController;
 import net.flectone.pulse.platform.registry.ListenerRegistry;
 import net.flectone.pulse.service.SocialService;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.tag.Tag;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -57,12 +58,15 @@ public class FormatModuleImpl implements FormatModule {
     private static final AdventureTag[] ADVENTURE_TAGS = AdventureTag.values();
     private static final TagResolver BEDROCK_GRADIENT_TAG = TagResolver.resolver("gradient", (argumentQueue, _) -> {
         Tag.Argument argument = argumentQueue.peek();
-        if (argument == null) return MessagePipeline.ReplacementTag.emptyTag();
+        if (argument == null) return Tag.styling();
 
-        TextColor textColor = TextColor.fromHexString(argument.value());
-        if (textColor == null) return MessagePipeline.ReplacementTag.emptyTag();
+        String value = argument.value();
+        TextColor textColor = TextColor.fromHexString(value);
+        if (textColor == null) {
+            textColor = NamedTextColor.NAMES.value(value.toLowerCase(Locale.ROOT));
+        }
 
-        return Tag.styling(textColor);
+        return textColor == null ? Tag.styling() : Tag.styling(textColor);
     });
 
     private final Map<AdventureTag, TagResolver> tagResolverMap = new EnumMap<>(AdventureTag.class);
