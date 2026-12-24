@@ -44,6 +44,7 @@ import org.incendo.cloud.context.CommandContext;
 import org.incendo.cloud.suggestion.BlockingSuggestionProvider;
 import org.incendo.cloud.suggestion.Suggestion;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -120,6 +121,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         if (moduleController.isDisabledFor(this, fPlayer, true)) return;
 
         Operation operation = getOperation(commandContext);
+        if (operation == null) return;
+
         boolean needReload = switch (operation) {
             case DUMP -> {
                 taskScheduler.runAsync(name(), () -> commandDump(fPlayer, operation));
@@ -137,12 +140,18 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                 if ("database".equalsIgnoreCase(exportType)) {
                     commandDatabaseExport(fPlayer, operation, fileName);
                 } else {
-                    commandExport(fPlayer, operation, "all".equalsIgnoreCase(exportType), fileName);
+                    boolean exportAll = "all".equalsIgnoreCase(exportType);
+                    String resolvedName = !exportAll && !"config".equalsIgnoreCase(exportType) && fileName == null
+                            ? exportType
+                            : fileName;
+                    commandExport(fPlayer, operation, exportAll, resolvedName);
                 }
                 yield false;
             }
             case IMPORT -> {
                 String fileName = commandContext.<String>optional(commandModuleController.getPrompt(this, 1)).orElse(null);
+                if (fileName == null) yield false;
+
                 if (Strings.CI.endsWith(fileName, JSON_EXTENSION)) {
                     yield commandDatabaseImport(fPlayer, operation, fileName);
                 } else {
@@ -722,18 +731,22 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         );
     }
 
-    private Path resolveSafeProjectFile(String fileName) {
+    private @Nullable Path resolveSafeProjectFile(String fileName) {
         if (fileName == null || fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\") || fileName.contains("..")) {
             return null;
         }
 
-        Path normalizedRoot = projectPath.toAbsolutePath().normalize();
-        Path resolved = normalizedRoot.resolve(fileName).normalize();
-        if (!resolved.startsWith(normalizedRoot) || !normalizedRoot.equals(resolved.getParent())) {
+        try {
+            Path normalizedRoot = projectPath.toAbsolutePath().normalize();
+            Path resolved = normalizedRoot.resolve(fileName).normalize();
+            if (!resolved.startsWith(normalizedRoot) || !normalizedRoot.equals(resolved.getParent())) {
+                return null;
+            }
+
+            return resolved;
+        } catch (InvalidPathException _) {
             return null;
         }
-
-        return resolved;
     }
 
     private String getFilenameExported(String fileName) {
@@ -766,16 +779,16 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         );
     }
 
-    private Operation getOperation(CommandContext<FPlayer> commandContext) {
+    private @Nullable Operation getOperation(CommandContext<FPlayer> commandContext) {
         String type = commandModuleController.getArgument(this, commandContext, 0);
         return getOperation(type);
     }
 
-    private Operation getOperation(String type) {
+    private @Nullable Operation getOperation(String type) {
         return Arrays.stream(Operation.values())
                 .filter(operation -> operation.name().equalsIgnoreCase(type))
                 .findAny()
-                .orElse(Operation.RELOAD);
+                .orElse(null);
     }
 
     private @NonNull BlockingSuggestionProvider<FPlayer> typeSuggestion() {
