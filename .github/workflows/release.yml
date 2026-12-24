@@ -118,6 +118,10 @@ jobs:
   github-release:
     name: Create GitHub Release
     needs: [build, publish-maven]
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      needs.publish-maven.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download all built JARs
