@@ -36,7 +36,7 @@ class SignModuleE2ETest {
 
             long spyOnMark = admin.mark();
             admin.sendCommand("/spy");
-            admin.expectChat().since(spyOnMark).within(Duration.ofSeconds(5));
+            admin.expectChat().since(spyOnMark).containsPlain("enabled spy mode").within(Duration.ofSeconds(5));
 
             // when
             long spySignMark = admin.mark();

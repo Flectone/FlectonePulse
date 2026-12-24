@@ -209,6 +209,10 @@ public final class FlectonePulseTestSupport {
         server.logWatcher().assertNoErrorsSince(errorMark);
     }
 
+    public static String stripAnsi(String text) {
+        return text == null ? "" : text.replaceAll("\\u001B\\[[;\\d]*m", "");
+    }
+
     public static void sleepQuietly(Duration duration) {
         try {
             Thread.sleep(duration.toMillis());

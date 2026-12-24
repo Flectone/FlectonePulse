@@ -42,7 +42,11 @@ class TictactoeModuleE2ETest {
         // send invite and accept via extracted RUN_COMMAND
         long bobInviteMark = bob.mark();
         alice.sendCommand("/tictactoe TttBob false");
-        ChatMessage inviteMsg = bob.expectChat().since(bobInviteMark).containsPlain("TttAlice").within(Duration.ofSeconds(5));
+        ChatMessage inviteMsg = bob.expectChat()
+                .since(bobInviteMark)
+                .containsPlain("TttAlice")
+                .containsPlain("tic-tac-toe")
+                .within(Duration.ofSeconds(5));
 
         List<String> acceptCommands = ComponentAssertions.findAllClickValues(inviteMsg.component(), ClickEvent.Action.RUN_COMMAND).stream()
                 .filter(cmd -> cmd.toLowerCase().contains("tictactoe"))
@@ -51,7 +55,10 @@ class TictactoeModuleE2ETest {
 
         long aliceBoardMark = alice.mark();
         bob.sendCommand(acceptCommands.get(0));
-        ChatMessage firstBoard = alice.expectChat().since(aliceBoardMark).within(Duration.ofSeconds(5));
+        ChatMessage firstBoard = alice.expectChat()
+                .since(aliceBoardMark)
+                .containsPlain("Last move (create)")
+                .within(Duration.ofSeconds(5));
 
         List<String> moveCommands = ComponentAssertions.findAllClickValues(firstBoard.component(), ClickEvent.Action.RUN_COMMAND).stream()
                 .filter(cmd -> cmd.toLowerCase().contains("tictactoe"))
@@ -63,24 +70,29 @@ class TictactoeModuleE2ETest {
         // Alice wins top row (cells 0, 1, 2) against Bob (cells 3, 4)
         long m1 = bob.mark();
         alice.sendCommand(moveCommands.get(0));
-        bob.expectChat().since(m1).within(Duration.ofSeconds(5));
+        bob.expectChat().since(m1).containsPlain(lastMoveText(moveCommands.get(0))).within(Duration.ofSeconds(5));
 
         long m2 = alice.mark();
         bob.sendCommand(moveCommands.get(3));
-        alice.expectChat().since(m2).within(Duration.ofSeconds(5));
+        alice.expectChat().since(m2).containsPlain(lastMoveText(moveCommands.get(3))).within(Duration.ofSeconds(5));
 
         long m3 = bob.mark();
         alice.sendCommand(moveCommands.get(1));
-        bob.expectChat().since(m3).within(Duration.ofSeconds(5));
+        bob.expectChat().since(m3).containsPlain(lastMoveText(moveCommands.get(1))).within(Duration.ofSeconds(5));
 
         long m4 = alice.mark();
         bob.sendCommand(moveCommands.get(4));
-        alice.expectChat().since(m4).within(Duration.ofSeconds(5));
+        alice.expectChat().since(m4).containsPlain(lastMoveText(moveCommands.get(4))).within(Duration.ofSeconds(5));
 
         long winAliceMark = alice.mark();
         long winBobMark = bob.mark();
         alice.sendCommand(moveCommands.get(2));
-        alice.expectChat().since(winAliceMark).containsPlain("TttAlice").within(Duration.ofSeconds(5));
-        bob.expectChat().since(winBobMark).containsPlain("TttAlice").within(Duration.ofSeconds(5));
+        alice.expectChat().since(winAliceMark).containsPlain("TttAlice won this game").within(Duration.ofSeconds(5));
+        bob.expectChat().since(winBobMark).containsPlain("TttAlice won this game").within(Duration.ofSeconds(5));
+    }
+
+    private static String lastMoveText(String moveCommand) {
+        String[] parts = moveCommand.trim().split("\\s+");
+        return "Last move (" + parts[parts.length - 1] + ")";
     }
 }

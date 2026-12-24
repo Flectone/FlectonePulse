@@ -31,10 +31,16 @@ class WhitelistAndMaintenanceModulesE2ETest {
     @DisplayName("should reject unlisted players on login when /whitelist is enabled and allow them after /whitelistplayer add")
     void shouldEnforceCustomWhitelistLoginGate(TestServer server) {
         // given
+        long whitelistOnMark = server.logWatcher().markLogs();
         server.nativeBridge().executeConsoleCommand("whitelist on");
 
         try {
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
+            server.logWatcher().awaitLogSince(
+                    whitelistOnMark,
+                    line -> FlectonePulseTestSupport.stripAnsi(line).contains("Whitelist enabled"),
+                    Duration.ofSeconds(5),
+                    "whitelist on"
+            );
 
             // when & then
             // unlisted player is rejected at login
@@ -43,15 +49,30 @@ class WhitelistAndMaintenanceModulesE2ETest {
 
             // when & then
             // adding player via /whitelistplayer allows login
+            long whitelistAddMark = server.logWatcher().markLogs();
             server.nativeBridge().executeConsoleCommand("whitelistplayer add WlGuest");
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
+            server.logWatcher().awaitLogSince(
+                    whitelistAddMark,
+                    line -> {
+                        String plain = FlectonePulseTestSupport.stripAnsi(line);
+                        return plain.contains("WlGuest") && plain.contains("added to the whitelist");
+                    },
+                    Duration.ofSeconds(5),
+                    "whitelistplayer add WlGuest"
+            );
 
             MinecraftClient allowedGuest = (MinecraftClient) server.connectClient("WlGuest");
             assertTrue(allowedGuest.isConnected());
             allowedGuest.disconnect();
         } finally {
+            long whitelistOffMark = server.logWatcher().markLogs();
             server.nativeBridge().executeConsoleCommand("whitelist off");
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(300));
+            server.logWatcher().awaitLogSince(
+                    whitelistOffMark,
+                    line -> FlectonePulseTestSupport.stripAnsi(line).contains("Whitelist disabled"),
+                    Duration.ofSeconds(5),
+                    "whitelist off"
+            );
         }
     }
 
@@ -65,9 +86,15 @@ class WhitelistAndMaintenanceModulesE2ETest {
         FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
 
         // when & then
+        long maintenanceOnMark = server.logWatcher().markLogs();
         server.nativeBridge().executeConsoleCommand("maintenance on");
         try {
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
+            server.logWatcher().awaitLogSince(
+                    maintenanceOnMark,
+                    line -> FlectonePulseTestSupport.stripAnsi(line).contains("Enabled server maintenance"),
+                    Duration.ofSeconds(5),
+                    "maintenance on"
+            );
 
             ServerStatus status = server.pingStatus();
             assertTrue(
@@ -83,8 +110,14 @@ class WhitelistAndMaintenanceModulesE2ETest {
             assertTrue(opRejoined.isConnected(), "OP player must be allowed to join while maintenance is active");
             opRejoined.disconnect();
         } finally {
+            long maintenanceOffMark = server.logWatcher().markLogs();
             server.nativeBridge().executeConsoleCommand("maintenance end");
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
+            server.logWatcher().awaitLogSince(
+                    maintenanceOffMark,
+                    line -> FlectonePulseTestSupport.stripAnsi(line).contains("Disabled server maintenance"),
+                    Duration.ofSeconds(5),
+                    "maintenance end"
+            );
         }
 
         MinecraftClient allowed = (MinecraftClient) server.connectClient("RegularVisitor", o -> o.locale("en_US"));

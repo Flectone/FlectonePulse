@@ -38,8 +38,17 @@ class BanAndKickModulesE2ETest {
         target.disconnect();
 
         // when
+        long banLogMark = server.logWatcher().markLogs();
         server.nativeBridge().executeConsoleCommand("ban BanTarget 1h PulseBanReason");
-        FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(300));
+        server.logWatcher().awaitLogSince(
+                banLogMark,
+                line -> {
+                    String plain = FlectonePulseTestSupport.stripAnsi(line);
+                    return plain.contains("BanTarget") && plain.contains("has banned");
+                },
+                Duration.ofSeconds(5),
+                "ban BanTarget"
+        );
         Component disconnectReason = server.connectExpectingDisconnect("BanTarget");
 
         // then
@@ -50,8 +59,17 @@ class BanAndKickModulesE2ETest {
         );
 
         // when & then
+        long unbanLogMark = server.logWatcher().markLogs();
         server.nativeBridge().executeConsoleCommand("unban BanTarget");
-        FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(300));
+        server.logWatcher().awaitLogSince(
+                unbanLogMark,
+                line -> {
+                    String plain = FlectonePulseTestSupport.stripAnsi(line);
+                    return plain.contains("BanTarget") && plain.contains("unbanned");
+                },
+                Duration.ofSeconds(5),
+                "unban BanTarget"
+        );
 
         MinecraftClient reconnected = (MinecraftClient) server.connectClient("BanTarget", o -> o.locale("en_US"));
         assertTrue(reconnected.isConnected());
@@ -88,7 +106,7 @@ class BanAndKickModulesE2ETest {
 
         long unbanConfirmMark = admin.mark();
         admin.sendCommand(unbanCommands.get(0));
-        admin.expectChat().since(unbanConfirmMark).within(Duration.ofSeconds(5));
+        admin.expectChat().since(unbanConfirmMark).containsPlain("unbanned").containsPlain("BlTarget").within(Duration.ofSeconds(5));
 
         // then
         MinecraftClient reconnectedTarget = (MinecraftClient) server.connectClient("BlTarget");

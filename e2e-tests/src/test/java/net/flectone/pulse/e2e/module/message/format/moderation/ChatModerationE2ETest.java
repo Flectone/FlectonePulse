@@ -93,12 +93,16 @@ class ChatModerationE2ETest {
             // when & then
             // first two identical messages deliver and reach violation_limit=1
             long obs1 = observer.mark();
+            long self1 = spammer.mark();
             spammer.sendChat("!DuplicateSpamLine");
             observer.expectChat().since(obs1).containsPlain("DuplicateSpamLine").within(Duration.ofSeconds(5));
+            spammer.expectChat().since(self1).containsPlain("DuplicateSpamLine").within(Duration.ofSeconds(5));
 
             long obs2 = observer.mark();
+            long self2 = spammer.mark();
             spammer.sendChat("!DuplicateSpamLine");
             observer.expectChat().since(obs2).containsPlain("DuplicateSpamLine").within(Duration.ofSeconds(5));
+            spammer.expectChat().since(self2).containsPlain("DuplicateSpamLine").within(Duration.ofSeconds(5));
 
             // when & then
             // third identical message is blocked by SpamModule
@@ -106,7 +110,7 @@ class ChatModerationE2ETest {
             long spammerRejectMark = spammer.mark();
             spammer.sendChat("!DuplicateSpamLine");
             observer.expectChat().since(obs3).containsPlain("DuplicateSpamLine").assertAbsentFor(Duration.ofMillis(700));
-            spammer.expectChat().since(spammerRejectMark).within(Duration.ofSeconds(5));
+            spammer.expectChat().since(spammerRejectMark).containsPlain("spammed").within(Duration.ofSeconds(5));
         }
     }
 
@@ -132,7 +136,7 @@ class ChatModerationE2ETest {
             long newbieWarnMark = newbie.mark();
             newbie.sendChat("NewbieBlockedChatAttempt");
             staff.expectChat().since(staffBlockedMark).containsPlain("NewbieBlockedChatAttempt").assertAbsentFor(Duration.ofMillis(700));
-            newbie.expectChat().since(newbieWarnMark).within(Duration.ofSeconds(5));
+            newbie.expectChat().since(newbieWarnMark).containsPlain("played little").within(Duration.ofSeconds(5));
 
             // when & then
             // OP bypasses newbie guard

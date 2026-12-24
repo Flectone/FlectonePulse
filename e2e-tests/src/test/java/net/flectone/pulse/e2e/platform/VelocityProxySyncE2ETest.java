@@ -184,15 +184,17 @@ class VelocityProxySyncE2ETest {
                     .hasHoverText("CrossServerMuteReason")
                     .within(Duration.ofSeconds(8));
 
+            long aliceBlockedMark = alice.mark();
             long bobBlockedMark = bob.mark();
             alice.sendChat("!MutedAcrossProxy");
+            alice.expectChat().since(aliceBlockedMark).containsPlain("You are muted").within(Duration.ofSeconds(8));
             bob.expectChat().since(bobBlockedMark).containsPlain("MutedAcrossProxy").assertAbsentFor(Duration.ofMillis(900));
 
             // when & then
             // unmute restores global chat across proxy
             long aliceUnmuteMark = alice.mark();
             cluster.backend("lobby").nativeBridge().executeConsoleCommand("unmute MutePrxAlice");
-            alice.expectChat().since(aliceUnmuteMark).within(Duration.ofSeconds(8));
+            alice.expectChat().since(aliceUnmuteMark).containsPlain("unmuted").containsPlain("MutePrxAlice").within(Duration.ofSeconds(8));
 
             long bobRestoredMark = bob.mark();
             alice.sendChat("!RestoredAfterProxyUnmute");
@@ -358,9 +360,15 @@ class VelocityProxySyncE2ETest {
 
             // when
             // switch into maintenance-locked survival is rejected by KickedFromServerEvent
+            long maintenanceOnMark = cluster.backend("survival").logWatcher().markLogs();
             cluster.backend("survival").nativeBridge().executeConsoleCommand("maintenance on");
             try {
-                FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
+                cluster.backend("survival").logWatcher().awaitLogSince(
+                        maintenanceOnMark,
+                        line -> FlectonePulseTestSupport.stripAnsi(line).contains("Enabled server maintenance"),
+                        Duration.ofSeconds(8),
+                        "maintenance on"
+                );
 
                 Map<String, Object> rejectedSwitch = cluster.switchPlayerServer("GhostAlice", "survival");
                 assertFalse(
@@ -369,8 +377,14 @@ class VelocityProxySyncE2ETest {
                 );
                 assertEquals("lobby", cluster.currentServerOf("GhostAlice"));
             } finally {
+                long maintenanceOffMark = cluster.backend("survival").logWatcher().markLogs();
                 cluster.backend("survival").nativeBridge().executeConsoleCommand("maintenance end");
-                FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
+                cluster.backend("survival").logWatcher().awaitLogSince(
+                        maintenanceOffMark,
+                        line -> FlectonePulseTestSupport.stripAnsi(line).contains("Disabled server maintenance"),
+                        Duration.ofSeconds(8),
+                        "maintenance end"
+                );
             }
 
             // then

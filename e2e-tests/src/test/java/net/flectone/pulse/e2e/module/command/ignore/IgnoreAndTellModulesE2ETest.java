@@ -39,7 +39,7 @@ class IgnoreAndTellModulesE2ETest {
 
         long spyToggleMark = spy.mark();
         spy.sendCommand("/spy");
-        spy.expectChat().since(spyToggleMark).within(Duration.ofSeconds(5));
+        spy.expectChat().since(spyToggleMark).containsPlain("enabled spy mode").within(Duration.ofSeconds(5));
 
         // when & then
         // 1. /tell reaches Bob and /spy on SocSpy; /reply routes back to Alice
@@ -76,7 +76,7 @@ class IgnoreAndTellModulesE2ETest {
         long aliceIgnoredFeedbackMark = alice.mark();
         alice.sendCommand("/tell SocBob BlockedDM");
         bob.expectChat().since(bobBlockedTellMark).containsPlain("BlockedDM").assertAbsentFor(Duration.ofMillis(600));
-        alice.expectChat().since(aliceIgnoredFeedbackMark).within(Duration.ofSeconds(5));
+        alice.expectChat().since(aliceIgnoredFeedbackMark).containsPlain("ignores you").within(Duration.ofSeconds(5));
 
         // when & then
         // 3. Unignore restores /tell immediately

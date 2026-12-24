@@ -58,25 +58,26 @@ class PersistenceAndRestartE2ETest {
                 server.nativeBridge().setOperator("PersAlice", true);
 
                 // 1. Disconnect PersMail so PersAlice can queue an offline /mail before restart
+                long quitMark = alice.mark();
                 mailTarget.disconnect();
-                FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
+                alice.expectChat().since(quitMark).containsPlain("PersMail").containsPlain("←").within(Duration.ofSeconds(5));
 
                 long mailConfirmMark = alice.mark();
                 alice.sendCommand("/mail PersMail SurvivedRestartMailPayload");
-                alice.expectChat().since(mailConfirmMark).within(Duration.ofSeconds(5));
+                alice.expectChat().since(mailConfirmMark).containsPlain("Mail #").containsPlain("SurvivedRestartMailPayload").within(Duration.ofSeconds(5));
 
                 // 2. PersAlice sets nickname, personal 'see' color, ignores PersBob, and disables COMMAND_TELL via /chatsetting GUI
                 long nickMark = alice.mark();
                 alice.sendCommand("/nickname StarAlice");
-                alice.expectChat().since(nickMark).within(Duration.ofSeconds(5));
+                alice.expectChat().since(nickMark).containsPlain("StarAlice").within(Duration.ofSeconds(5));
 
                 long colorMark = alice.mark();
                 alice.sendCommand("/chatcolor see #33ccff");
-                alice.expectChat().since(colorMark).within(Duration.ofSeconds(5));
+                alice.expectChat().since(colorMark).containsPlain("Your colors:").within(Duration.ofSeconds(5));
 
                 long ignoreMark = alice.mark();
                 alice.sendCommand("/ignore PersBob");
-                alice.expectChat().since(ignoreMark).within(Duration.ofSeconds(5));
+                alice.expectChat().since(ignoreMark).containsPlain("You ignore PersBob").within(Duration.ofSeconds(5));
 
                 alice.sendCommand("/chatsetting");
                 FlectonePulseTestSupport.LocatedSlot tellSlot = FlectonePulseTestSupport.awaitInventorySlotByName(
@@ -151,7 +152,7 @@ class PersistenceAndRestartE2ETest {
                 long aliceTellBlockedMark = alice.mark();
                 long speakerRejectMark = speaker.mark();
                 speaker.sendCommand("/tell PersAlice StillBlockedByChatSetting");
-                speaker.expectChat().since(speakerRejectMark).within(Duration.ofSeconds(5));
+                speaker.expectChat().since(speakerRejectMark).containsPlain("disabled this feature via /chatsetting").within(Duration.ofSeconds(5));
                 alice.expectChat().since(aliceTellBlockedMark).containsPlain("StillBlockedByChatSetting").assertAbsentFor(Duration.ofMillis(700));
 
                 // 6. /mute survived restart (tab lock icon + chat blocked)

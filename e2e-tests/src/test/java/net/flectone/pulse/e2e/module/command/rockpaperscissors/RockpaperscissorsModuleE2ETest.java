@@ -40,7 +40,10 @@ class RockpaperscissorsModuleE2ETest {
         // when
         long rpsAlicePromptMark = alice.mark();
         alice.sendCommand("/rockpaperscissors RpsBob");
-        ChatMessage aliceRpsPrompt = alice.expectChat().since(rpsAlicePromptMark).within(Duration.ofSeconds(5));
+        ChatMessage aliceRpsPrompt = alice.expectChat()
+                .since(rpsAlicePromptMark)
+                .containsPlain("Choose your move")
+                .within(Duration.ofSeconds(5));
 
         List<String> aliceRpsMoves = ComponentAssertions.findAllClickValues(aliceRpsPrompt.component(), ClickEvent.Action.RUN_COMMAND).stream()
                 .filter(cmd -> cmd.toLowerCase().contains("rps") || cmd.toLowerCase().contains("rockpaperscissors"))

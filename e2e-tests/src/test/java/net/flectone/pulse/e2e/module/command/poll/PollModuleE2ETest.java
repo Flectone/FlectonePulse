@@ -37,9 +37,9 @@ class PollModuleE2ETest {
         server.nativeBridge().setOperator("PollAdmin", true);
 
         // when
-        // start a single-vote 4-second poll
+        // start a single-vote 6-second poll
         long voterPollMark = voter.mark();
-        admin.sendCommand("/poll 4s 4s false title=BestPlatform?;Paper;Folia");
+        admin.sendCommand("/poll 6s 6s false title=BestPlatform?;Paper;Folia");
 
         // then
         ChatMessage pollMsg = voter.expectChat()
@@ -48,6 +48,7 @@ class PollModuleE2ETest {
                 .containsPlain("Paper")
                 .containsPlain("Folia")
                 .within(Duration.ofSeconds(6));
+        long endMark = voter.mark();
 
         List<String> voteCommands = ComponentAssertions.findAllClickValues(pollMsg.component(), ClickEvent.Action.RUN_COMMAND).stream()
                 .filter(command -> command.toLowerCase().contains("poll"))
@@ -62,12 +63,12 @@ class PollModuleE2ETest {
         // first vote succeeds and second vote on single-vote poll is rejected
         long vote1Mark = voter.mark();
         voter.sendCommand(voteCommands.get(0));
-        ChatMessage firstVoteReply = voter.expectChat().since(vote1Mark).within(Duration.ofSeconds(5));
+        ChatMessage firstVoteReply = voter.expectChat().since(vote1Mark).containsPlain("You voted for option").within(Duration.ofSeconds(5));
         assertFalse(firstVoteReply.plainText().isBlank());
 
         long vote2Mark = voter.mark();
         voter.sendCommand(voteCommands.get(1));
-        ChatMessage secondVoteReply = voter.expectChat().since(vote2Mark).within(Duration.ofSeconds(5));
+        ChatMessage secondVoteReply = voter.expectChat().since(vote2Mark).containsPlain("already voted").within(Duration.ofSeconds(5));
         assertTrue(
                 !secondVoteReply.plainText().equals(firstVoteReply.plainText()),
                 "Second vote on single-vote poll should be rejected with a different message, got: " + secondVoteReply.plainText()
@@ -75,7 +76,6 @@ class PollModuleE2ETest {
 
         // then
         // poll concludes and broadcasts final results
-        long endMark = voter.mark();
-        voter.expectChat().since(endMark).containsPlain("BestPlatform?").within(Duration.ofSeconds(10));
+        voter.expectChat().since(endMark).containsPlain("has ended").containsPlain("BestPlatform?").within(Duration.ofSeconds(12));
     }
 }

@@ -48,7 +48,7 @@ class ChatsettingModuleE2ETest {
         long aliceBlockedTellMark = alice.mark();
         long bobRejectedMark = bob.mark();
         bob.sendCommand("/tell GuiAlice CannotReachDisabledTell");
-        bob.expectChat().since(bobRejectedMark).within(Duration.ofSeconds(5));
+        bob.expectChat().since(bobRejectedMark).containsPlain("disabled this feature via /chatsetting").within(Duration.ofSeconds(5));
         alice.expectChat().since(aliceBlockedTellMark).containsPlain("CannotReachDisabledTell").assertAbsentFor(Duration.ofMillis(600));
 
         // when & then
@@ -75,8 +75,13 @@ class ChatsettingModuleE2ETest {
         );
         assertEquals(ItemTypes.BLACK_DYE, globalChatSlot.item().getType());
         alice.clickWindowSlot(globalChatSlot.containerId(), globalChatSlot.slotIndex(), 0);
-        alice.closeWindow(globalChatSlot.containerId());
-        FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(300));
+        FlectonePulseTestSupport.LocatedSlot updatedChatSlot = FlectonePulseTestSupport.awaitInventorySlotByName(
+                alice,
+                inv -> inv.titlePlain().contains("Chat Settings"),
+                "Chat type",
+                Duration.ofSeconds(5)
+        );
+        alice.closeWindow(updatedChatSlot.containerId());
 
         double y = alice.y();
         server.nativeBridge().teleportPlayer("GuiAlice", null, 0, y, 0);

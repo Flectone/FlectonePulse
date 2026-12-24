@@ -87,8 +87,13 @@ class CrossPlatformE2ETest {
             alice.sendChat("ShouldNotPassFoliaMute");
             bob.expectChat().since(blockedMark).containsPlain("ShouldNotPassFoliaMute").assertAbsentFor(Duration.ofMillis(700));
 
+            long unmuteMark = alice.mark();
             server.nativeBridge().executeConsoleCommand("unmute FoliaAlice");
-            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(400));
+            alice.expectChat()
+                    .since(unmuteMark)
+                    .containsPlain("unmuted")
+                    .containsPlain("FoliaAlice")
+                    .within(Duration.ofSeconds(6));
 
             long restoredMark = bob.mark();
             alice.sendChat("RestoredOnFolia");

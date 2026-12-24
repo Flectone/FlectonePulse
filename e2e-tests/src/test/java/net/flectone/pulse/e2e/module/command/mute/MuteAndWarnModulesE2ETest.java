@@ -57,14 +57,14 @@ class MuteAndWarnModulesE2ETest {
         alice.sendCommand("/tell MutBob ShouldBeMutedTell");
         alice.sendCommand("/me shouldBeMutedMe");
 
-        alice.expectChat().since(aliceDeniedMark).within(Duration.ofSeconds(5));
+        alice.expectChat().since(aliceDeniedMark).containsPlain("You are muted").within(Duration.ofSeconds(5));
         bob.expectChat().since(bobMark).containsPlain("ShouldBeMuted").assertAbsentFor(Duration.ofMillis(700));
 
         // when & then
         // 3. Unmute restores chat cleanly
         long aliceUnmuteNotice = alice.mark();
         server.nativeBridge().executeConsoleCommand("unmute MutAlice");
-        alice.expectChat().since(aliceUnmuteNotice).within(Duration.ofSeconds(5));
+        alice.expectChat().since(aliceUnmuteNotice).containsPlain("unmuted").containsPlain("MutAlice").within(Duration.ofSeconds(5));
 
         long restoredMark = bob.mark();
         alice.sendChat("FreeToSpeakAgain");
@@ -106,7 +106,7 @@ class MuteAndWarnModulesE2ETest {
 
         long unmutedMark = target.mark();
         admin.sendCommand(unmuteCommands.get(0));
-        target.expectChat().since(unmutedMark).within(Duration.ofSeconds(5));
+        target.expectChat().since(unmutedMark).containsPlain("unmuted").containsPlain("MlTarget").within(Duration.ofSeconds(5));
 
         // then
         long afterUnmuteChatMark = admin.mark();
@@ -128,11 +128,11 @@ class MuteAndWarnModulesE2ETest {
         // when
         long warn1Mark = target.mark();
         server.nativeBridge().executeConsoleCommand("warn WrnTarget 10m FirstStrike");
-        target.expectChat().since(warn1Mark).within(Duration.ofSeconds(5));
+        target.expectChat().since(warn1Mark).hasHoverText("FirstStrike").within(Duration.ofSeconds(5));
 
         long warn2Mark = target.mark();
         server.nativeBridge().executeConsoleCommand("warn WrnTarget 10m SecondStrike");
-        target.expectChat().since(warn2Mark).within(Duration.ofSeconds(5));
+        target.expectChat().since(warn2Mark).hasHoverText("SecondStrike").within(Duration.ofSeconds(5));
 
         // then
         observer.tabList().awaitEntry("WrnTarget", entry -> entry.displayNamePlain().contains("🔒"), Duration.ofSeconds(8));

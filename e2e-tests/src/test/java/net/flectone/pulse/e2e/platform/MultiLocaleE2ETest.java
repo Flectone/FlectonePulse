@@ -31,6 +31,7 @@ class MultiLocaleE2ETest {
         // given
         MinecraftClient rus = (MinecraftClient) server.connectClient("LocRus", o -> o.locale("ru_ru"));
         MinecraftClient eng = (MinecraftClient) server.connectClient("LocEng", o -> o.locale("en_us"));
+        long engConnectedAt = System.nanoTime();
 
         rus.expectChat().containsPlain("LocRus").within(Duration.ofSeconds(5));
         eng.expectChat().containsPlain("LocEng").within(Duration.ofSeconds(5));
@@ -57,7 +58,11 @@ class MultiLocaleE2ETest {
         assertNotEquals(rusCoin.plainText(), engCoin.plainText(), "ru_ru and en_us clients should receive different translations");
 
         // when
-        // English client switches locale live to ru_ru
+        // English client switches locale live to ru_ru (after the 40-tick login CLIENT_SETTINGS task has settled)
+        long elapsedMs = Duration.ofNanos(System.nanoTime() - engConnectedAt).toMillis();
+        if (elapsedMs < 2500) {
+            FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(2500 - elapsedMs));
+        }
         eng.updateLocale("ru_ru");
         FlectonePulseTestSupport.sleepQuietly(Duration.ofMillis(500));
         long engSwitchedMark = eng.mark();

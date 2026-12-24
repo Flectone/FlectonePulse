@@ -89,7 +89,7 @@ class ChatModuleE2ETest {
             long aliceCooldownMark = alice.mark();
             alice.sendChat("BlockedByLocalCooldown");
             bob.expectChat().since(bobCooldownMark).containsPlain("BlockedByLocalCooldown").assertAbsentFor(Duration.ofMillis(700));
-            alice.expectChat().since(aliceCooldownMark).within(Duration.ofSeconds(5));
+            alice.expectChat().since(aliceCooldownMark).containsPlain("Too fast").within(Duration.ofSeconds(5));
 
             // when & then
             // OP bypasses local cooldown

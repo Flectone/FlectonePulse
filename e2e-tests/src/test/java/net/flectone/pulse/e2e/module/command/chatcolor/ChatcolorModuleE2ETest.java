@@ -42,7 +42,7 @@ class ChatcolorModuleE2ETest {
 
         long setMark = colorAlice.mark();
         colorAlice.sendCommand("/chatcolor see #11ee99");
-        colorAlice.expectChat().since(setMark).within(Duration.ofSeconds(5));
+        colorAlice.expectChat().since(setMark).containsPlain("Your colors:").within(Duration.ofSeconds(5));
 
         // when
         long aliceMark = colorAlice.mark();
