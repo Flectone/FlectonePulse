@@ -131,16 +131,24 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                 taskScheduler.runAsync(name(), () -> commandEditor(fPlayer, operation, action, code));
                 yield false;
             }
-            case EXPORT, EXPORT_ALL -> {
-                commandExport(fPlayer, operation, commandContext);
+            case EXPORT -> {
+                String exportType = commandContext.<String>optional(commandModuleController.getPrompt(this, 1)).orElse(null);
+                String fileName = commandContext.<String>optional(commandModuleController.getPrompt(this, 2)).orElse(null);
+                if ("database".equalsIgnoreCase(exportType)) {
+                    commandDatabaseExport(fPlayer, operation, fileName);
+                } else {
+                    commandExport(fPlayer, operation, "all".equalsIgnoreCase(exportType), fileName);
+                }
                 yield false;
             }
-            case IMPORT -> commandImport(fPlayer, operation, commandContext);
-            case DATABASE_EXPORT -> {
-                commandDatabaseExport(fPlayer, operation, commandContext);
-                yield false;
+            case IMPORT -> {
+                String fileName = commandContext.<String>optional(commandModuleController.getPrompt(this, 1)).orElse(null);
+                if (Strings.CI.endsWith(fileName, JSON_EXTENSION)) {
+                    yield commandDatabaseImport(fPlayer, operation, fileName);
+                } else {
+                    yield commandImport(fPlayer, operation, fileName);
+                }
             }
-            case DATABASE_IMPORT -> commandDatabaseImport(fPlayer, operation, commandContext);
             case RELOAD -> {
                 sendMessageStarting(fPlayer, operation);
                 yield true;
@@ -476,8 +484,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         );
     }
 
-    private boolean commandExport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path zipFile = resolveSafeProjectFile(getFilenameExported(commandContext));
+    private boolean commandExport(FPlayer fPlayer, Operation operation, boolean exportAll, String exportFileName) {
+        Path zipFile = resolveSafeProjectFile(getFilenameExported(exportFileName));
         if (zipFile == null) return false;
 
         sendMessageStarting(fPlayer, operation);
@@ -511,7 +519,7 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
                             return false;
                         }
 
-                        if (operation == Operation.EXPORT_ALL) return true;
+                        if (exportAll) return true;
 
                         String pathString = path.toString();
                         return !pathString.contains(projectPath.getFileName() + File.separator + "libraries")
@@ -559,8 +567,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         return false;
     }
 
-    private boolean commandImport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path zipFile = resolveSafeProjectFile(getFilenameExported(commandContext));
+    private boolean commandImport(FPlayer fPlayer, Operation operation, String fileName) {
+        Path zipFile = resolveSafeProjectFile(getFilenameExported(fileName));
         if (zipFile == null) return false;
 
         if (!Files.exists(zipFile)) {
@@ -636,8 +644,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         return false;
     }
 
-    private boolean commandDatabaseExport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(commandContext));
+    private boolean commandDatabaseExport(FPlayer fPlayer, Operation operation, String fileName) {
+        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(fileName));
         if (dumpFile == null) return false;
         if (Files.exists(dumpFile)) {
             sendMessageFile(fPlayer, localization(fPlayer).fileExist(), dumpFile);
@@ -661,8 +669,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         return true;
     }
 
-    private boolean commandDatabaseImport(FPlayer fPlayer, Operation operation, CommandContext<FPlayer> commandContext) {
-        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(commandContext));
+    private boolean commandDatabaseImport(FPlayer fPlayer, Operation operation, String fileName) {
+        Path dumpFile = resolveSafeProjectFile(getFilenameDatabase(fileName));
         if (dumpFile == null) return false;
         if (!Files.exists(dumpFile)) {
             sendMessageFile(fPlayer, localization(fPlayer).nullFile(), dumpFile);
@@ -728,14 +736,20 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         return resolved;
     }
 
-    private String getFilenameExported(CommandContext<FPlayer> commandContext) {
-        Optional<String> optionalFileName = commandContext.optional(commandModuleController.getPrompt(this, 1));
-        return optionalFileName.orElse("export_" + LocalDateTime.now().format(dateTimeFormatter)) + ZIP_EXTENSION;
+    private String getFilenameExported(String fileName) {
+        if (fileName == null) {
+            return "export_" + LocalDateTime.now().format(dateTimeFormatter) + ZIP_EXTENSION;
+        }
+
+        return Strings.CI.endsWith(fileName, ZIP_EXTENSION) ? fileName : fileName + ZIP_EXTENSION;
     }
 
-    private String getFilenameDatabase(CommandContext<FPlayer> commandContext) {
-        Optional<String> optionalFileName = commandContext.optional(commandModuleController.getPrompt(this, 1));
-        return optionalFileName.orElse("database_" + LocalDateTime.now().format(dateTimeFormatter)) + JSON_EXTENSION;
+    private String getFilenameDatabase(String fileName) {
+        if (fileName == null) {
+            return "database_" + LocalDateTime.now().format(dateTimeFormatter) + JSON_EXTENSION;
+        }
+
+        return Strings.CI.endsWith(fileName, JSON_EXTENSION) ? fileName : fileName + JSON_EXTENSION;
     }
 
     private void sendMessageStarting(FPlayer fPlayer, Operation operation) {
@@ -776,8 +790,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
 
             List<Suggestion> suggestions = switch (optionalType.map(this::getOperation).orElse(Operation.RELOAD)) {
                 case EDITOR -> List.of(Suggestion.suggestion(EDITOR_ACTION_APPLY), Suggestion.suggestion(EDITOR_ACTION_UNDO));
-                case IMPORT -> suggestionCache.get(ZIP_EXTENSION, this::findFiles);
-                case DATABASE_IMPORT -> suggestionCache.get(JSON_EXTENSION, this::findFiles);
+                case EXPORT -> List.of(Suggestion.suggestion("config"), Suggestion.suggestion("all"), Suggestion.suggestion("database"));
+                case IMPORT -> suggestionCache.get("import", _ -> findFiles());
                 default -> List.of();
             };
 
@@ -785,13 +799,12 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         };
     }
 
-    private List<Suggestion> findFiles(String extension) {
+    private List<Suggestion> findFiles() {
         try (Stream<Path> filesStream = Files.list(projectPath)) {
             return filesStream
                     .filter(Files::isRegularFile)
                     .map(path -> path.getFileName().toString())
-                    .filter(fileName -> Strings.CI.endsWith(fileName, extension))
-                    .map(fileName -> fileName.substring(0, fileName.length() - extension.length()))
+                    .filter(fileName -> Strings.CI.endsWith(fileName, ZIP_EXTENSION) || Strings.CI.endsWith(fileName, JSON_EXTENSION))
                     .map(Suggestion::suggestion)
                     .toList();
         } catch (IOException e) {
@@ -806,11 +819,8 @@ public class FlectonepulseModuleImpl implements FlectonepulseModule {
         DUMP,
         EDITOR,
         EXPORT,
-        EXPORT_ALL,
         RELOAD,
-        IMPORT,
-        DATABASE_EXPORT,
-        DATABASE_IMPORT
+        IMPORT
 
     }
 }
