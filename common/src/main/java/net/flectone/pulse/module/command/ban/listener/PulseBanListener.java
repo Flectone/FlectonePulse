@@ -12,6 +12,7 @@ import net.flectone.pulse.model.event.Event;
 import net.flectone.pulse.model.event.EventMetadata;
 import net.flectone.pulse.model.event.message.context.MessageContext;
 import net.flectone.pulse.model.event.message.context.ModerationMessageContext;
+import net.flectone.pulse.model.event.player.PlayerJoinEvent;
 import net.flectone.pulse.model.event.player.PlayerPreLoginEvent;
 import net.flectone.pulse.model.value.Moderation;
 import net.flectone.pulse.model.value.Range;
@@ -87,6 +88,18 @@ public class PulseBanListener implements PulseListener {
                         .moderation(ban)
                         .build()
                 ));
+    }
+
+    @Pulse(priority = Event.Priority.HIGHEST)
+    public Event onPlayerJoinEvent(PlayerJoinEvent event) {
+        if (!moduleController.isEnable(banModule)) return event;
+
+        FPlayer fPlayer = event.player();
+        List<Moderation> bans = moderationService.getValid(fPlayer, Moderation.Type.BAN, 1, 0);
+        if (bans.isEmpty()) return event;
+
+        banModule.kick(bans.getFirst());
+        return event.withCancelled(true);
     }
 
 }
