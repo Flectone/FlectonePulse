@@ -114,6 +114,7 @@ public abstract class MinecraftIntegrationModule extends IntegrationModuleImpl {
 
     public boolean isBedrockPlayer(FEntity fPlayer) {
         if (!moduleController.isEnable(this)) return false;
+        if (fPlayer.isUnknown() || fPlayer instanceof FPlayer player && player.isConsole()) return false;
 
         if (containsEnabledChild(ModuleName.INTEGRATION_FLOODGATE)) {
             return floodgateModule.get().isBedrockPlayer(fPlayer);
