@@ -216,6 +216,8 @@ subprojects {
     }
 
     shadowJar {
+        exclude("META-INF/services/org.codehaus.commons.compiler.ICompilerFactory")
+
         relocate("com.zaxxer.hikari", "${relocated_pattern}.hikari")
         relocate("org.jdbi", "${relocated_pattern}.jdbi3")
         relocate("com.alessiodp.libby", "${relocated_pattern}.libby")
