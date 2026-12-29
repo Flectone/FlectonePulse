@@ -73,7 +73,10 @@ class ReplacementModuleImplIntegrationTest {
                 "image", "https?://\\S+\\.(?:png|jpg)",
                 "url", "https?://\\S+",
                 "ping", "%ping%",
-                "spoiler", "\\|\\|(.+?)\\|\\|"
+                "spoiler", "\\|\\|(.+?)\\|\\|",
+                "command", "(?<!\\S)(/[a-zA-Z0-9_-]+)(?!\\S)",
+                "bold", "\\*\\*(.+?)\\*\\*",
+                "underline", "__(.+?)__"
         );
         given(fileFacade.message().format().replacement()).willReturn(new Message.Format.Replacement(true, triggers));
 
@@ -81,7 +84,10 @@ class ReplacementModuleImplIntegrationTest {
                 "url", "<click:open_url:'<message_1>'><aqua><domain></aqua></click>",
                 "image", "<hover:show_text:'<pixels>'><click:open_url:'<message_1>'><gold>[IMG:<domain>]</gold></click></hover>",
                 "ping", "<green><value>ms</green>",
-                "spoiler", "<hover:show_text:'<message_1>'><gray><symbols></gray></hover>"
+                "spoiler", "<hover:show_text:'<message_1>'><gray><symbols></gray></hover>",
+                "command", "<click:run_command:'<raw_message_1>'>[<message_1>]</click>",
+                "bold", "<b><message_1></b>",
+                "underline", "<u><message_1></u>"
         );
         given(fileFacade.localization("en_us").message().format().replacement())
                 .willReturn(new Localization.Message.Format.Replacement("█", locValues));
@@ -218,5 +224,54 @@ class ReplacementModuleImplIntegrationTest {
         assertEquals("flectone.net", serializer.toPlain(pipeline.build(directOneArg)));
         assertEquals("Secret █████ end", serializer.toPlain(spoilerRendered));
         assertEquals("Ping: 42ms", serializer.toPlain(pingRendered));
+    }
+
+    @Test
+    @DisplayName("should resolve custom click replacements without recursion while preserving nested replacements")
+    void shouldResolveCustomClickReplacementsWithoutRecursion() {
+        // when
+        Component commandRendered = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(sender)
+                .receiver(receiver)
+                .message("Use /kit or /spawn")
+                .flag(MessageFlag.PLAYER_MESSAGE, true)
+                .flag(MessageFlag.REPLACEMENT_MODULE, true)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+        Component nestedMarkdown = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(sender)
+                .receiver(receiver)
+                .message("**__nested__**")
+                .flag(MessageFlag.PLAYER_MESSAGE, true)
+                .flag(MessageFlag.REPLACEMENT_MODULE, true)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        given(playerAdapter.supportsCustomClick(receiver.uuid())).willReturn(true);
+        Component customClickRendered = pipeline.build(MessageContext.builder()
+                .module(ModuleName.MESSAGE_CHAT)
+                .sender(sender)
+                .receiver(receiver)
+                .message("Use /spawn")
+                .flag(MessageFlag.PLAYER_MESSAGE, true)
+                .flag(MessageFlag.REPLACEMENT_MODULE, true)
+                .flag(MessageFlag.USE_CACHE, false)
+                .build());
+
+        // then
+        assertEquals("Use [/kit] or [/spawn]", serializer.toPlain(commandRendered));
+        ClickEvent<?> commandClick = MessagePipelineTestFixture.findFirstClickEvent(commandRendered);
+        assertNotNull(commandClick);
+        assertEquals(ClickEvent.Action.RUN_COMMAND, commandClick.action());
+        assertEquals("/kit", ((ClickEvent.Payload.Text) commandClick.payload()).value());
+
+        assertEquals("nested", serializer.toPlain(nestedMarkdown));
+
+        ClickEvent<?> customClick = MessagePipelineTestFixture.findFirstClickEvent(customClickRendered);
+        assertNotNull(customClick);
+        assertEquals(ClickEvent.Action.CUSTOM, customClick.action());
+        assertEquals("{command:\"/spawn\"}", ((ClickEvent.Payload.Custom) customClick.payload()).nbt().string());
     }
 }

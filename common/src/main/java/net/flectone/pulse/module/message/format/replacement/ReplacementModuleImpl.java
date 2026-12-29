@@ -192,20 +192,39 @@ public class ReplacementModuleImpl implements ReplacementModule {
                     yield spoilerTag(messageContext, values.get(1));
                 }
                 default -> {
-                    TagResolver[] resolvers = new TagResolver[values.size()];
+                    Pattern triggerPattern = triggerPatterns.get(name);
+                    TagResolver[] resolvers = new TagResolver[Math.max(0, values.size() - 1)];
 
-                    for (int i = 0; i < values.size(); i++) {
+                    for (int i = 1; i < values.size(); i++) {
+                        String groupValue = values.get(i);
+                        boolean selfMatch = groupValue.equals(original) || (triggerPattern != null && triggerPattern.matcher(groupValue).find());
+
                         Component value = messagePipeline.build(MessageContext.builder()
                                 .module(this.name())
                                 .sender(sender)
                                 .receiver(receiver)
-                                .message(values.get(i))
+                                .message(groupValue)
                                 .flags(messageContext.flags())
-                                .flag(MessageFlag.PLAYER_MESSAGE, true)
+                                .flags(
+                                        new MessageFlag[]{MessageFlag.PLAYER_MESSAGE, MessageFlag.REPLACEMENT_MODULE},
+                                        new boolean[]{true, !selfMatch && messageContext.isFlag(MessageFlag.REPLACEMENT_MODULE)}
+                                )
                                 .build()
                         );
 
-                        resolvers[i] = messagePipeline.resolver("message_" + i, value);
+                        resolvers[i - 1] = messagePipeline.resolver("message_" + i, value);
+                    }
+
+                    if (values.size() > 1 && replacement.contains("<raw_message_")) {
+                        String[] searchList = new String[values.size() - 1];
+                        String[] replacementList = new String[values.size() - 1];
+
+                        for (int i = 1; i < values.size(); i++) {
+                            searchList[i - 1] = "<raw_message_" + i + ">";
+                            replacementList[i - 1] = values.get(i);
+                        }
+
+                        replacement = StringUtils.replaceEach(replacement, searchList, replacementList);
                     }
 
                     yield Tag.selfClosingInserting(messagePipeline.build(StringMessageContext.builder()
