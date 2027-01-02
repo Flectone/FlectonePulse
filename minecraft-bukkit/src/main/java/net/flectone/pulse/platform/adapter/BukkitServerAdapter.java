@@ -35,6 +35,7 @@ import net.flectone.pulse.service.FPlayerService;
 import net.flectone.pulse.service.SocialService;
 import net.flectone.pulse.util.LazyInstance;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TranslatableComponent;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.apache.commons.lang3.StringUtils;
@@ -402,18 +403,32 @@ public class BukkitServerAdapter implements PlatformServerAdapter {
     public @NonNull Component translateItemName(@NonNull Object item, boolean translatable) {
         if (!(item instanceof org.bukkit.inventory.ItemStack itemStack)) return Component.empty();
 
-        Component component = itemStack.getItemMeta() == null
-                || itemStack.getItemMeta().getDisplayName() == null // support legacy versions
-                || itemStack.getItemMeta().getDisplayName().isEmpty()
-                ? createTranslatableItemName(itemStack, translatable)
-                : createItemMetaName(itemStack);
+        ItemMeta itemMeta = itemStack.getItemMeta();
+        boolean hasCustomName = itemMeta != null
+                && itemMeta.getDisplayName() != null // support legacy versions
+                && !itemMeta.getDisplayName().isEmpty();
+
+        Component component = hasCustomName
+                ? createItemMetaName(itemStack)
+                : createTranslatableItemName(itemStack, translatable);
 
         if (itemStack.getType() != Material.AIR) {
             ItemStack packetItemStack = SpigotConversionUtil.fromBukkitItemStack(itemStack);
+            if (!hasCustomName) {
+                Optional<Component> itemName = packetItemStack.getComponent(ComponentTypes.ITEM_NAME);
+                if (itemName.isPresent() && !isTranslatableItemComponent(itemName.get(), getItemName(itemStack))) {
+                    component = itemName.get();
+                }
+            }
+
             return componentDecorator.hoverIfAbsent(component, adventureHoverConverter.convert(packetItemStack));
         }
 
         return component;
+    }
+
+    private boolean isTranslatableItemComponent(Component component, String translationKey) {
+        return component instanceof TranslatableComponent translatableComponent && translatableComponent.key().equals(translationKey);
     }
 
     private Component createItemMetaName(org.bukkit.inventory.ItemStack itemStack) {

@@ -251,18 +251,13 @@ public class SpongeServerAdapter implements PlatformServerAdapter {
             // first try custom name
             Optional<Component> itemName = packetItemStack.getComponent(ComponentTypes.CUSTOM_NAME);
             if (itemName.isPresent() && !isTranslatableItemComponent(itemName.get(), translationKey)) {
-                component = itemName.get();
+                component = componentDecorator.decorateIfAbsent(itemName.get(), TextDecoration.ITALIC, TextDecoration.State.TRUE);
             } else {
                 // else try item name
                 itemName = packetItemStack.getComponent(ComponentTypes.ITEM_NAME);
                 if (itemName.isPresent() && !isTranslatableItemComponent(itemName.get(), translationKey)) {
                     component = itemName.get();
                 }
-            }
-
-            // final translatable component
-            if (!isTranslatableItemComponent(component, translationKey)) {
-                component = componentDecorator.decorateIfAbsent(component, TextDecoration.ITALIC, TextDecoration.State.TRUE);
             }
 
             return componentDecorator.hoverIfAbsent(component, adventureHoverConverter.convert(packetItemStack));
